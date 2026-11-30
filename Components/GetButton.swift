@@ -1,0 +1,398 @@
+import SwiftUI
+
+// MARK: - Button Style Variant
+
+/// Visual presentation style for `GetButton` based on the surface behind it.
+enum GetButtonStyle: Hashable, Sendable {
+    /// Neutral pill fill with blue accent text (standard lists, shelves, and cards).
+    case tinted
+    /// Solid blue accent pill with white text (App Detail primary CTA).
+    case prominent
+    /// Translucent ultra-thin material pill with white text (Today editorial hero cards).
+    case onDark
+}
+
+// MARK: - GetButton
+
+/// Authentic iOS App Store download button synchronized globally via `AppDownloadStore`
+/// with iOS 17+ `.sensoryFeedback` haptics for download start and completion.
+struct GetButton: View {
+    let appID: UUID
+    let initialState: AppActionState
+    let hasInAppPurchases: Bool
+    let style: GetButtonStyle
+    let showIAPCaption: Bool
+    let onOpen: (() -> Void)?
+
+    @Environment(AppDownloadStore.self) private var downloadStore: AppDownloadStore?
+
+    // Local fallback state when rendered in an isolated preview without an injected store
+    @State private var fallbackStore = AppDownloadStore()
+    @State private var isSpinnerRotating = false
+    @State private var startImpactTrigger = 0
+
+    init(
+        appID: UUID = UUID(),
+        initialState: AppActionState,
+        hasInAppPurchases: Bool = false,
+        style: GetButtonStyle = .tinted,
+        showIAPCaption: Bool = false,
+        onOpen: (() -> Void)? = nil
+    ) {
+        self.appID = appID
+        self.initialState = initialState
+        self.hasInAppPurchases = hasInAppPurchases
+        self.style = style
+        self.showIAPCaption = showIAPCaption
+        self.onOpen = onOpen
+    }
+
+    init(
+        app: AppItem,
+        style: GetButtonStyle = .tinted,
+        showIAPCaption: Bool = false,
+        onOpen: (() -> Void)? = nil
+    ) {
+        self.appID = app.id
+        self.initialState = app.defaultAction
+        self.hasInAppPurchases = app.hasInAppPurchases
+        self.style = style
+        self.showIAPCaption = showIAPCaption
+        self.onOpen = onOpen
+    }
+
+    private var activeStore: AppDownloadStore {
+        downloadStore ?? fallbackStore
+    }
+
+    private var actionState: AppActionState {
+        activeStore.state(for: appID, fallback: initialState)
+    }
+
+    private var isPreparingDownload: Bool {
+        activeStore.isPreparing(appID)
+    }
+
+    private var completionSuccessTrigger: Int {
+        activeStore.completionCount(for: appID)
+    }
+
+    var body: some View {
+        VStack(spacing: 3) {
+            Button(action: handleTap) {
+                buttonContent
+                    .frame(minWidth: 74, minHeight: 30)
+                    .contentShape(Capsule())
+            }
+            .buttonStyle(GetButtonPressStyle())
+            .sensoryFeedback(.impact(weight: .light), trigger: startImpactTrigger)
+            .sensoryFeedback(.success, trigger: completionSuccessTrigger)
+            .accessibilityLabel(accessibilityLabel)
+
+            if shouldShowIAPCaption {
+                Text("In-App\nPurchases")
+                    .font(.system(size: 8, weight: .regular))
+                    .lineSpacing(0.5)
+                    .multilineTextAlignment(.center)
+                    .foregroundStyle(iapCaptionColor)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .transition(.opacity.combined(with: .scale(scale: 0.9)))
+            }
+        }
+        .fixedSize()
+    }
+
+    // MARK: - Subviews
+
+    @ViewBuilder
+    private var buttonContent: some View {
+        switch actionState {
+        case .get:
+            pillLabel("GET")
+
+        case .price(let formattedPrice):
+            pillLabel(formattedPrice)
+
+        case .open:
+            pillLabel("OPEN")
+
+        case .cloud:
+            cloudButton
+
+        case .downloading(let progress):
+            downloadingRing(progress: progress)
+        }
+    }
+
+    private func pillLabel(_ title: String) -> some View {
+        Text(title)
+            .appStoreTypography(.getButtonText)
+            .foregroundStyle(pillForegroundColor)
+            .lineLimit(1)
+            .contentTransition(.interpolate)
+            .padding(.horizontal, AppStoreSpacing.md)
+            .frame(minWidth: 74, minHeight: 30, maxHeight: 30)
+            .background {
+                pillBackground
+            }
+    }
+
+    @ViewBuilder
+    private var pillBackground: some View {
+        switch style {
+        case .tinted:
+            Capsule()
+                .fill(AppStoreColors.pillBackground)
+        case .prominent:
+            Capsule()
+                .fill(AppStoreColors.accent)
+        case .onDark:
+            Capsule()
+                .fill(.ultraThinMaterial)
+                .environment(\.colorScheme, .dark)
+        }
+    }
+
+    @ViewBuilder
+    private var cloudButton: some View {
+        switch style {
+        case .onDark:
+            Image(systemName: "icloud.and.arrow.down")
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(minWidth: 74, minHeight: 30, maxHeight: 30)
+                .background {
+                    Capsule()
+                        .fill(.ultraThinMaterial)
+                        .environment(\.colorScheme, .dark)
+                }
+        case .tinted, .prominent:
+            Image(systemName: "icloud.and.arrow.down")
+                .font(.system(size: 20, weight: .medium))
+                .foregroundStyle(AppStoreColors.accent)
+                .frame(minWidth: 74, minHeight: 30, maxHeight: 30)
+        }
+    }
+
+    private func downloadingRing(progress: Double) -> some View {
+        ZStack {
+            if isPreparingDownload {
+                Circle()
+                    .trim(from: 0.15, to: 0.92)
+                    .stroke(
+                        ringActiveColor,
+                        style: StrokeStyle(lineWidth: 2.5, lineCap: .round)
+                    )
+                    .rotationEffect(.degrees(isSpinnerRotating ? 360 : 0))
+                    .onAppear {
+                        isSpinnerRotating = false
+                        withAnimation(.linear(duration: 0.7).repeatForever(autoreverses: false)) {
+                            isSpinnerRotating = true
+                        }
+                    }
+                    .onDisappear {
+                        isSpinnerRotating = false
+                    }
+            } else {
+                Circle()
+                    .stroke(ringTrackColor, lineWidth: 2.5)
+
+                Circle()
+                    .trim(from: 0, to: max(0.04, min(progress, 1.0)))
+                    .stroke(
+                        ringActiveColor,
+                        style: StrokeStyle(lineWidth: 2.5, lineCap: .round)
+                    )
+                    .rotationEffect(.degrees(-90))
+                    .animation(.linear(duration: 0.06), value: progress)
+
+                RoundedRectangle(cornerRadius: 2, style: .continuous)
+                    .fill(ringActiveColor)
+                    .frame(width: 8.5, height: 8.5)
+            }
+        }
+        .frame(width: 28, height: 28)
+        .frame(minWidth: 74, minHeight: 30, maxHeight: 30)
+        .transition(.scale(scale: 0.75).combined(with: .opacity))
+    }
+
+    // MARK: - Styling Helpers
+
+    private var pillForegroundColor: Color {
+        switch style {
+        case .tinted:
+            AppStoreColors.accent
+        case .prominent, .onDark:
+            .white
+        }
+    }
+
+    private var ringTrackColor: Color {
+        switch style {
+        case .tinted, .prominent:
+            AppStoreColors.pillBackground
+        case .onDark:
+            Color.white.opacity(0.28)
+        }
+    }
+
+    private var ringActiveColor: Color {
+        switch style {
+        case .tinted, .prominent:
+            AppStoreColors.accent
+        case .onDark:
+            .white
+        }
+    }
+
+    private var iapCaptionColor: Color {
+        style == .onDark ? Color.white.opacity(0.76) : AppStoreColors.secondaryText
+    }
+
+    private var shouldShowIAPCaption: Bool {
+        showIAPCaption && hasInAppPurchases && actionState != .open
+    }
+
+    private var accessibilityLabel: String {
+        switch actionState {
+        case .get: "Get"
+        case .price(let amount): "Buy for \(amount)"
+        case .downloading(let progress): "Downloading \(Int(progress * 100)) percent, tap to cancel"
+        case .open: "Open"
+        case .cloud: "Redownload from iCloud"
+        }
+    }
+
+    // MARK: - Interaction
+
+    private func handleTap() {
+        switch actionState {
+        case .get, .price, .cloud:
+            startImpactTrigger += 1
+            activeStore.startDownload(for: appID, initialState: initialState)
+        case .downloading:
+            startImpactTrigger += 1
+            activeStore.cancelDownload(for: appID, initialState: initialState)
+        case .open:
+            startImpactTrigger += 1
+            onOpen?()
+        }
+    }
+}
+
+// MARK: - Tactile Press Style
+
+private struct GetButtonPressStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.94 : 1.0)
+            .opacity(configuration.isPressed ? 0.84 : 1.0)
+            .animation(.snappy(duration: 0.16), value: configuration.isPressed)
+    }
+}
+
+// MARK: - Previews
+
+private struct GetButtonPreviewCatalog: View {
+    @State private var store = AppDownloadStore()
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: AppStoreSpacing.xl) {
+                VStack(alignment: .leading, spacing: AppStoreSpacing.sm) {
+                    Text(".tinted (Synced across rows)")
+                        .appStoreTypography(.sectionTitle)
+
+                    VStack(spacing: AppStoreSpacing.md) {
+                        previewRow(app: MockData.lumina, style: .tinted, showIAP: true)
+                        Divider()
+                        previewRow(app: MockData.proStudio, style: .tinted, showIAP: true)
+                        Divider()
+                        previewRow(app: MockData.skycast, style: .tinted, showIAP: true)
+                        Divider()
+                        previewRow(app: MockData.zenith, style: .tinted, showIAP: true)
+                    }
+                    .padding(AppStoreSpacing.md)
+                    .background(AppStoreColors.cardBackground)
+                    .squircle(AppStoreRadius.featuredBanner)
+                }
+
+                VStack(alignment: .leading, spacing: AppStoreSpacing.sm) {
+                    Text(".prominent (Synced with Lumina above)")
+                        .appStoreTypography(.sectionTitle)
+
+                    HStack(spacing: AppStoreSpacing.lg) {
+                        GetButton(app: MockData.lumina, style: .prominent, showIAPCaption: true)
+                        GetButton(app: MockData.proStudio, style: .prominent, showIAPCaption: true)
+                        GetButton(app: MockData.zenith, style: .prominent)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(AppStoreSpacing.md)
+                    .background(AppStoreColors.cardBackground)
+                    .squircle(AppStoreRadius.featuredBanner)
+                }
+
+                VStack(alignment: .leading, spacing: AppStoreSpacing.sm) {
+                    Text(".onDark (Hero Card)")
+                        .appStoreTypography(.sectionTitle)
+
+                    HStack(spacing: AppStoreSpacing.md) {
+                        AppIconView(app: MockData.aetherfall, size: .small)
+
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(MockData.aetherfall.name)
+                                .appStoreTypography(.appTitle)
+                                .foregroundStyle(.white)
+                                .lineLimit(1)
+                            Text(MockData.aetherfall.subtitle)
+                                .appStoreTypography(.appSubtitle)
+                                .foregroundStyle(.white.opacity(0.8))
+                                .lineLimit(1)
+                        }
+
+                        Spacer(minLength: AppStoreSpacing.xs)
+
+                        GetButton(app: MockData.aetherfall, style: .onDark, showIAPCaption: true)
+                    }
+                    .padding(AppStoreSpacing.md)
+                    .background(AppColorTheme.indigo.gradient)
+                    .squircle(AppStoreRadius.editorialCard)
+                }
+            }
+            .padding(.vertical, AppStoreSpacing.lg)
+            .appStoreHorizontalPadding()
+        }
+        .background(AppStoreColors.groupedBackground)
+        .environment(store)
+    }
+
+    private func previewRow(app: AppItem, style: GetButtonStyle, showIAP: Bool) -> some View {
+        HStack(spacing: AppStoreSpacing.sm) {
+            AppIconView(app: app, size: .small)
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(app.name)
+                    .appStoreTypography(.appTitle)
+                    .lineLimit(1)
+                Text(app.subtitle)
+                    .appStoreTypography(.appSubtitle)
+                    .foregroundStyle(AppStoreColors.secondaryText)
+                    .lineLimit(1)
+            }
+
+            Spacer(minLength: AppStoreSpacing.xs)
+
+            GetButton(app: app, style: style, showIAPCaption: showIAP)
+        }
+    }
+}
+
+#Preview("Light Mode") {
+    GetButtonPreviewCatalog()
+        .preferredColorScheme(.light)
+}
+
+#Preview("Dark Mode") {
+    GetButtonPreviewCatalog()
+        .preferredColorScheme(.dark)
+}
