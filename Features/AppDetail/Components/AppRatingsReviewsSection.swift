@@ -56,8 +56,8 @@ struct AppRatingsReviewsSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: AppStoreSpacing.md) {
             SectionHeaderView(
-                title: "Ratings & Reviews",
-                actionTitle: "See All",
+                title: "Xếp hạng & Nhận xét",
+                actionTitle: "Xem tất cả",
                 showTopDivider: true,
                 onAction: { isShowingAllReviews = true }
             )
@@ -69,7 +69,7 @@ struct AppRatingsReviewsSection: View {
                         .font(.system(size: 52, weight: .bold, design: .rounded))
                         .foregroundStyle(AppStoreColors.primaryText)
 
-                    Text("out of 5")
+                    Text("trên 5")
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(AppStoreColors.secondaryText)
                 }
@@ -107,6 +107,10 @@ struct AppRatingsReviewsSection: View {
                 }
             }
             .appStoreHorizontalPadding()
+
+            // AI Review Summary Card (Apple Intelligence Style)
+            aiReviewSummaryCard
+                .appStoreHorizontalPadding()
 
             // Horizontal Customer Reviews Carousel
             ScrollView(.horizontal, showsIndicators: false) {
@@ -147,6 +151,92 @@ struct AppRatingsReviewsSection: View {
                 }
             }
         }
+    }
+
+    // MARK: - Apple Intelligence Review Summary Card
+
+    private var aiReviewSummaryCard: some View {
+        VStack(alignment: .leading, spacing: AppStoreSpacing.xs) {
+            HStack(spacing: 6) {
+                Text("Mọi người đang nói gì")
+                    .font(.system(size: 16, weight: .bold))
+                    .foregroundStyle(AppStoreColors.primaryText)
+
+                Spacer(minLength: AppStoreSpacing.xs)
+
+                HStack(spacing: 4) {
+                    Image(systemName: "sparkles")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(
+                            LinearGradient(
+                                colors: [Color(uiColor: .systemIndigo), Color(uiColor: .systemPurple), Color(uiColor: .systemPink)],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        )
+
+                    Text("Tóm tắt từ nhận xét")
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(AppStoreColors.secondaryText)
+                }
+            }
+
+            Text(generatedReviewSummary)
+                .font(.system(size: 14, weight: .regular))
+                .foregroundStyle(AppStoreColors.primaryText)
+                .lineSpacing(3.5)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(AppStoreSpacing.md)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(AppStoreColors.secondaryBackground)
+        .clipShape(.rect(cornerRadius: 16, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .strokeBorder(
+                    LinearGradient(
+                        colors: [
+                            Color(uiColor: .systemIndigo).opacity(0.35),
+                            Color(uiColor: .systemPurple).opacity(0.28),
+                            Color(uiColor: .systemPink).opacity(0.22),
+                            AppStoreColors.hairlineBorder
+                        ],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    ),
+                    lineWidth: 0.75
+                )
+        }
+    }
+
+    /// Generates a natural 2–3 sentence category-aware summary so every live API app
+    /// displays a realistic Apple Intelligence review digest.
+    private var generatedReviewSummary: String {
+        let lowerCategory = app.category.lowercased()
+        let name = app.name
+
+        if app.sectionType == .game || lowerCategory.contains("game") || lowerCategory.contains("trò chơi") {
+            return "Players praise \(name) for its responsive controls, crisp visuals, and rewarding progression loop. Many reviewers highlight smooth frame rates on iPhone and frequent seasonal events that keep matches engaging."
+        }
+        if lowerCategory.contains("photo") || lowerCategory.contains("video") || lowerCategory.contains("ảnh") {
+            return "Users love \(name) for its intuitive editing tools, fast export speeds, and clean results without a steep learning curve. Reviewers frequently note that presets and fine-grained adjustments make everyday creative work effortless."
+        }
+        if lowerCategory.contains("finance") || lowerCategory.contains("tài chính") {
+            return "Reviewers highlight \(name) for quick transfers, clear transaction tracking, and reliable Face ID sign-in. Many users appreciate the uncluttered layout that makes checking balances and managing daily payments straightforward."
+        }
+        if lowerCategory.contains("social") || lowerCategory.contains("mạng xã hội") {
+            return "People frequently mention how fast and reliable \(name) feels for staying connected with friends and groups. Reviewers appreciate crisp media sharing, responsive messaging, and thoughtful notification controls."
+        }
+        if lowerCategory.contains("music") || lowerCategory.contains("entertainment") || lowerCategory.contains("giải trí") {
+            return "Listeners and viewers praise \(name) for personalized recommendations, smooth playback, and seamless background listening. Many reviewers highlight offline access and quick search as standout everyday features."
+        }
+        if lowerCategory.contains("productivity") || lowerCategory.contains("business") || lowerCategory.contains("hiệu suất") {
+            return "Users commend \(name) for streamlining daily tasks with a clean, distraction-free workspace and fast iCloud syncing. Reviewers often note its speed, keyboard shortcuts, and dependable performance across busy workflows."
+        }
+        if lowerCategory.contains("education") || lowerCategory.contains("giáo dục") {
+            return "Learners praise \(name) for bite-sized lessons, clear progress tracking, and motivating daily practice reminders. Many reviewers highlight how approachable the interface feels for both beginners and returning learners."
+        }
+        return "Users frequently praise \(name) for its polished interface, fast launch times, and dependable everyday stability in \(app.category). Reviewers highlight thoughtful iOS integration and regular updates from \(app.developer)."
     }
 
     private func reviewCard(_ review: ReviewMock) -> some View {

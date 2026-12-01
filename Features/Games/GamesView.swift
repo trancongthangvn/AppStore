@@ -1,111 +1,111 @@
 import SwiftUI
 
-/// Full App Store Games tab featuring 8 rich vertical & horizontal sections:
-/// Category Pills, Featured Banners, Top Free Games, Events You Might Like,
-/// Top Paid Games, Games We Love, Top Categories, and the Quick Links Footer.
+/// Dynamic, infinitely scrollable Games tab powered by `StoreSectionRenderer` and `AppStoreDataStore`.
+/// Automatically pre-fetches 3 new varied game sections when scrolling within 2 sections of the bottom.
 struct GamesView: View {
     var onAccountTap: (() -> Void)? = nil
+    var onSelectApp: ((AppItem) -> Void)? = nil
     var onSelectSeeAll: ((SeeAllAppsRoute) -> Void)? = nil
 
-    var body: some View {
-        LazyVStack(alignment: .leading, spacing: 28) {
-            // 1. Category Pills Bar
-            CategoryPillsBar(categories: MockData.gameCategories)
+    @Environment(AppStoreDataStore.self) private var dataStore: AppStoreDataStore?
+    @State private var selectedEditorial: EditorialItem?
 
-            // 2. Featured Banners (5 banners with right-edge peek)
-            FeaturedBannerCarousel(banners: MockData.gamesFeaturedBanners)
-
-            // 3. Top Free Games (3 columns of 3)
-            VStack(alignment: .leading, spacing: AppStoreSpacing.sm) {
-                SectionHeaderView(
-                    title: "Top Free Games",
-                    subtitle: "Most downloaded",
-                    onAction: {
-                        onSelectSeeAll?(
-                            SeeAllAppsRoute(
-                                title: "Top Free Games",
-                                apps: MockData.topFreeGames,
-                                showRank: true
-                            )
-                        )
-                    }
-                )
-
-                AppShelfColumnCarousel(
-                    apps: MockData.topFreeGames,
-                    showRank: true
-                )
-            }
-
-            // 4. Events You Might Like
-            VStack(alignment: .leading, spacing: AppStoreSpacing.sm) {
-                SectionHeaderView(
-                    title: "Events You Might Like",
-                    subtitle: "Happening right now",
-                    actionTitle: nil
-                )
-
-                InAppEventCarousel(events: MockData.gameInAppEvents)
-            }
-
-            // 5. Top Paid Games
-            VStack(alignment: .leading, spacing: AppStoreSpacing.sm) {
-                SectionHeaderView(
-                    title: "Top Paid Games",
-                    subtitle: "Worth every penny",
-                    onAction: {
-                        onSelectSeeAll?(
-                            SeeAllAppsRoute(
-                                title: "Top Paid Games",
-                                apps: MockData.topPaidGames,
-                                showRank: true
-                            )
-                        )
-                    }
-                )
-
-                AppShelfColumnCarousel(
-                    apps: MockData.topPaidGames,
-                    showRank: true
-                )
-            }
-
-            // 6. Games We Love
-            VStack(alignment: .leading, spacing: AppStoreSpacing.sm) {
-                SectionHeaderView(
-                    title: "Games We Love",
-                    subtitle: "Handpicked adventures & indie hits",
-                    onAction: {
-                        onSelectSeeAll?(
-                            SeeAllAppsRoute(
-                                title: "Games We Love",
-                                apps: MockData.editorsChoiceGames,
-                                showRank: false
-                            )
-                        )
-                    }
-                )
-
-                AppShelfColumnCarousel(
-                    apps: MockData.editorsChoiceGames,
-                    showRank: false
-                )
-            }
-
-            // 7. Top Categories
-            TopCategoriesSection(
-                title: "Top Categories",
-                categories: Array(MockData.gameCategories.prefix(6))
-            )
-
-            // 8. Footer with Quick Links
-            AppStoreFooterSection(showQuickLinks: true)
+    private var sections: [StoreSection] {
+        if let live = dataStore?.gamesSections, !live.isEmpty {
+            return live
         }
-        .padding(.top, AppStoreSpacing.xs)
-        .appStoreScrollHeader(
-            title: "Games",
-            onTapAvatar: onAccountTap
-        )
+        return [
+            StoreSection(kind: .categoryPills(MockData.gameCategories)),
+            StoreSection(kind: .featuredBanners(MockData.gamesFeaturedBanners)),
+            StoreSection(kind: .rankedShelf(title: "Top Free Games", subtitle: "Most downloaded", apps: MockData.topFreeGames)),
+            StoreSection(kind: .inAppEvents(title: "Events You Might Like", subtitle: "Happening right now", events: MockData.gameInAppEvents)),
+            StoreSection(kind: .topCategories(title: "Top Categories", categories: Array(MockData.gameCategories.prefix(6))))
+        ]
+    }
+
+    private var isInitialLoading: Bool {
+        dataStore?.isInitialLoading ?? false
+    }
+
+    private var isLoadingMore: Bool {
+        dataStore?.isLoadingMoreGames ?? false
+    }
+
+    var body: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 14) {
+                HStack(alignment: .center) {
+                    Text("Trò chơi")
+                        .font(.system(size: 34, weight: .bold))
+                        .foregroundStyle(AppStoreColors.primaryText)
+
+                    Spacer()
+
+                    ProfileAvatarButton(onTap: onAccountTap)
+                }
+                .padding(.horizontal, 16)
+                .padding(.top, 4)
+
+                ForEach(Array(sections.enumerated()), id: \.element.id) { index, section in
+                    StoreSectionRenderer(
+                        section: section,
+                        onSelectApp: { app in
+                            onSelectApp?(app)
+                        },
+                        onSelectEditorial: { editorial in
+                            selectedEditorial = editorial
+                        },
+                        onSeeAll: { title, apps in
+                            let showRank: Bool = {
+                                if case .rankedShelf = section.kind { return true }
+                                return false
+                            }()
+                            onSelectSeeAll?(SeeAllAppsRoute(title: title, apps: apps, showRank: showRank))
+                        },
+                        onSelectCategory: { category in
+                            onSelectSeeAll?(
+                                SeeAllAppsRoute(
+                                    title: category.name,
+                                    apps: MockData.apps(for: category),
+                                    showRank: false
+                                )
+                            )
+                        }
+                    )
+                    .onAppear {
+                        if index >= sections.count - 2 {
+                            Task {
+                                await dataStore?.loadMoreGamesSections()
+                            }
+                        }
+                    }
+                }
+
+                if isLoadingMore {
+                    HStack {
+                        Spacer()
+                        ProgressView()
+                            .controlSize(.regular)
+                        Spacer()
+                    }
+                    .padding(.vertical, AppStoreSpacing.md)
+                }
+            }
+            .appStoreShimmer(isLoading: isInitialLoading)
+            .padding(.top, AppStoreSpacing.xs)
+            .padding(.bottom, AppStoreSpacing.xl)
+        }
+        .scrollEdgeEffectStyle(.soft, for: .all)
+        .background(AppStoreColors.background)
+        .toolbarVisibility(.hidden, for: .navigationBar)
+        .refreshable {
+            await dataStore?.refresh()
+        }
+        .sheet(item: $selectedEditorial) { editorial in
+            EditorialStorySheetView(item: editorial) { app in
+                onSelectApp?(app)
+            }
+        }
     }
 }
 
@@ -116,9 +116,10 @@ private struct GamesPreviewWrapper: View {
 
     var body: some View {
         NavigationStack(path: $path) {
-            GamesView(onSelectSeeAll: { route in
-                path.append(route)
-            })
+            GamesView(
+                onSelectApp: { path.append($0) },
+                onSelectSeeAll: { path.append($0) }
+            )
             .navigationDestination(for: AppItem.self) { app in
                 AppDetailView(app: app)
             }
@@ -127,6 +128,7 @@ private struct GamesPreviewWrapper: View {
             }
         }
         .environment(AppDownloadStore())
+        .environment(AppStoreDataStore())
     }
 }
 

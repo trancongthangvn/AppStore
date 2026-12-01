@@ -1,10 +1,24 @@
 import SwiftUI
 
-/// Horizontal snapping preview screenshot gallery with full-screen swipeable inspection modal.
+/// Horizontal snapping preview screenshot gallery rendering real App Store screenshots via
+/// `CachedAsyncImage` in standard iPhone proportions (`230 × 498pt`, 18pt continuous squircle,
+/// 0.5pt hairline border), an iPhone device indicator, and an iOS 26 Zoom Transition full-screen
+/// viewer supporting pinch-to-zoom (`MagnifyGesture`) and a Liquid Glass close button.
 struct AppScreenshotsGalleryView: View {
-    let screenshots: [ScreenshotMock]
+    let screenshotURLs: [URL]
+    let fallbackScreenshots: [ScreenshotMock]
 
+    @Namespace private var screenshotNamespace
     @State private var selectedScreenshotIndex: Int?
+
+    init(screenshotURLs: [URL] = [], screenshots: [ScreenshotMock]) {
+        self.screenshotURLs = screenshotURLs
+        self.fallbackScreenshots = screenshots
+    }
+
+    private var hasRealURLs: Bool {
+        !screenshotURLs.isEmpty
+    }
 
     private struct SelectedIndexItem: Identifiable {
         let id: Int
@@ -19,57 +33,112 @@ struct AppScreenshotsGalleryView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: AppStoreSpacing.sm) {
-            Text("Preview")
+            Text("Xem trước")
                 .appStoreTypography(.sectionTitle)
                 .foregroundStyle(AppStoreColors.primaryText)
                 .appStoreHorizontalPadding()
 
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(spacing: AppStoreSpacing.sm) {
-                    ForEach(Array(screenshots.enumerated()), id: \.element.id) { index, screenshot in
-                        Button {
-                            selectedScreenshotIndex = index
-                        } label: {
-                            ScreenshotMockCard(screenshot: screenshot)
-                                .frame(width: 220, height: 420)
+                    if hasRealURLs {
+                        ForEach(Array(screenshotURLs.enumerated()), id: \.offset) { index, url in
+                            Button {
+                                selectedScreenshotIndex = index
+                            } label: {
+                                RealScreenshotCard(url: url, contentMode: .fill)
+                                    .frame(width: 230, height: 498)
+                                    .matchedTransitionSource(id: index, in: screenshotNamespace)
+                            }
+                            .buttonStyle(.plain)
                         }
-                        .buttonStyle(.plain)
+                    } else {
+                        ForEach(Array(fallbackScreenshots.enumerated()), id: \.element.id) { index, screenshot in
+                            Button {
+                                selectedScreenshotIndex = index
+                            } label: {
+                                ScreenshotMockCard(screenshot: screenshot)
+                                    .frame(width: 230, height: 498)
+                                    .matchedTransitionSource(id: index, in: screenshotNamespace)
+                            }
+                            .buttonStyle(.plain)
+                        }
                     }
                 }
                 .scrollTargetLayout()
             }
             .scrollTargetBehavior(.viewAligned)
             .contentMargins(.horizontal, AppStoreSpacing.horizontalPadding, for: .scrollContent)
+
+            // Authentic App Store device caption below preview gallery
+            HStack(spacing: 6) {
+                Image(systemName: "iphone")
+                    .font(.system(size: 13, weight: .semibold))
+                Text("iPhone")
+                    .font(.system(size: 13, weight: .semibold))
+            }
+            .foregroundStyle(AppStoreColors.secondaryText)
+            .appStoreHorizontalPadding()
+            .padding(.top, 2)
         }
         .fullScreenCover(item: presentedIndex) { selection in
             ScreenshotFullScreenViewer(
-                screenshots: screenshots,
+                screenshotURLs: screenshotURLs,
+                fallbackScreenshots: fallbackScreenshots,
                 initialIndex: selection.id
             )
+            .navigationTransition(.zoom(sourceID: selection.id, in: screenshotNamespace))
         }
     }
 }
 
-// MARK: - Screenshot Card
+// MARK: - Real Remote Screenshot Card
+
+private struct RealScreenshotCard: View {
+    let url: URL
+    let contentMode: ContentMode
+
+    var body: some View {
+        CachedAsyncImage(
+            url: url,
+            contentMode: contentMode,
+            targetSize: CGSize(width: 230, height: 498)
+        ) {
+            Color(uiColor: .tertiarySystemFill)
+        }
+        .clipped()
+        .hairlineSquircle(18, borderColor: Color.primary.opacity(0.1), lineWidth: 0.5)
+    }
+}
+
+// MARK: - Mock Fallback Screenshot Card
 
 private struct ScreenshotMockCard: View {
     let screenshot: ScreenshotMock
 
     var body: some View {
+        Group {
+            if let imageURL = screenshot.imageURL {
+                RealScreenshotCard(url: imageURL, contentMode: .fill)
+            } else {
+                fallbackCard
+                    .hairlineSquircle(18, borderColor: Color.primary.opacity(0.1), lineWidth: 0.5)
+            }
+        }
+    }
+
+    private var fallbackCard: some View {
         ZStack {
             screenshot.theme.gradient
 
             VStack(spacing: AppStoreSpacing.md) {
                 Spacer(minLength: AppStoreSpacing.md)
 
-                // Mock status pill accent
                 Capsule()
                     .fill(screenshot.theme.foregroundColor.opacity(0.22))
                     .frame(width: 64, height: 18)
 
                 Spacer()
 
-                // Central icon showcase
                 ZStack {
                     Circle()
                         .fill(screenshot.theme.foregroundColor.opacity(0.14))
@@ -98,7 +167,6 @@ private struct ScreenshotMockCard: View {
 
                 Spacer()
 
-                // Mock bottom UI bars
                 VStack(spacing: AppStoreSpacing.xs) {
                     RoundedRectangle(cornerRadius: 8, style: .continuous)
                         .fill(screenshot.theme.foregroundColor.opacity(0.16))
@@ -111,46 +179,129 @@ private struct ScreenshotMockCard: View {
                 .padding(.bottom, AppStoreSpacing.lg)
             }
         }
-        .hairlineSquircle(AppStoreRadius.screenshot)
     }
 }
 
-// MARK: - Full-Screen Swipeable Viewer
+// MARK: - Zoomable Screenshot Container (MagnifyGesture + Double-Tap)
 
-private struct ScreenshotFullScreenViewer: View {
-    let screenshots: [ScreenshotMock]
-    @State private var currentIndex: Int
-    @Environment(\.dismiss) private var dismiss
+private struct ZoomableScreenshotItem<Content: View>: View {
+    @ViewBuilder let content: () -> Content
 
-    init(screenshots: [ScreenshotMock], initialIndex: Int) {
-        self.screenshots = screenshots
-        self._currentIndex = State(initialValue: initialIndex)
+    @State private var committedScale: CGFloat = 1.0
+    @State private var liveMagnification: CGFloat = 1.0
+
+    private var effectiveScale: CGFloat {
+        min(max(committedScale * liveMagnification, 1.0), 3.5)
     }
 
     var body: some View {
-        NavigationStack {
+        content()
+            .scaleEffect(effectiveScale)
+            .gesture(
+                MagnifyGesture()
+                    .onChanged { value in
+                        liveMagnification = value.magnification
+                    }
+                    .onEnded { value in
+                        let nextScale = min(max(committedScale * value.magnification, 1.0), 3.5)
+                        withAnimation(.spring(duration: 0.3, bounce: 0.15)) {
+                            committedScale = nextScale < 1.08 ? 1.0 : nextScale
+                            liveMagnification = 1.0
+                        }
+                    }
+            )
+            .onTapGesture(count: 2) {
+                withAnimation(.spring(duration: 0.3, bounce: 0.15)) {
+                    committedScale = committedScale > 1.2 ? 1.0 : 2.2
+                    liveMagnification = 1.0
+                }
+            }
+    }
+}
+
+// MARK: - Full-Screen Swipeable Viewer with Liquid Glass Close Button
+
+private struct ScreenshotFullScreenViewer: View {
+    let screenshotURLs: [URL]
+    let fallbackScreenshots: [ScreenshotMock]
+
+    @State private var currentIndex: Int
+    @Environment(\.dismiss) private var dismiss
+
+    init(screenshotURLs: [URL], fallbackScreenshots: [ScreenshotMock], initialIndex: Int) {
+        self.screenshotURLs = screenshotURLs
+        self.fallbackScreenshots = fallbackScreenshots
+        self._currentIndex = State(initialValue: initialIndex)
+    }
+
+    private var hasRealURLs: Bool {
+        !screenshotURLs.isEmpty
+    }
+
+    private var count: Int {
+        hasRealURLs ? screenshotURLs.count : fallbackScreenshots.count
+    }
+
+    var body: some View {
+        ZStack(alignment: .top) {
+            AppStoreColors.background
+                .ignoresSafeArea()
+
             TabView(selection: $currentIndex) {
-                ForEach(Array(screenshots.enumerated()), id: \.element.id) { index, screenshot in
-                    ScreenshotMockCard(screenshot: screenshot)
-                        .frame(maxWidth: 320, maxHeight: 590)
-                        .padding(.horizontal, AppStoreSpacing.xl)
-                        .padding(.vertical, AppStoreSpacing.lg)
+                if hasRealURLs {
+                    ForEach(Array(screenshotURLs.enumerated()), id: \.offset) { index, url in
+                        ZoomableScreenshotItem {
+                            CachedAsyncImage(url: url, contentMode: .fit) {
+                                Color(uiColor: .tertiarySystemFill)
+                            }
+                            .hairlineSquircle(18, borderColor: Color.primary.opacity(0.12), lineWidth: 0.5)
+                        }
+                        .padding(.horizontal, AppStoreSpacing.lg)
+                        .padding(.top, 56)
+                        .padding(.bottom, AppStoreSpacing.xl)
                         .tag(index)
+                    }
+                } else {
+                    ForEach(Array(fallbackScreenshots.enumerated()), id: \.element.id) { index, screenshot in
+                        ZoomableScreenshotItem {
+                            ScreenshotMockCard(screenshot: screenshot)
+                                .frame(maxWidth: 320, maxHeight: 620)
+                        }
+                        .padding(.horizontal, AppStoreSpacing.xl)
+                        .padding(.top, 56)
+                        .padding(.bottom, AppStoreSpacing.lg)
+                        .tag(index)
+                    }
                 }
             }
             .tabViewStyle(.page(indexDisplayMode: .always))
             .indexViewStyle(.page(backgroundDisplayMode: .always))
-            .background(AppStoreColors.background)
-            .navigationTitle("\(currentIndex + 1) of \(screenshots.count)")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Done") {
-                        dismiss()
-                    }
-                    .fontWeight(.semibold)
+
+            // Floating top bar with counter pill + iOS 26 Liquid Glass circular close button
+            HStack {
+                Text("\(currentIndex + 1) of \(max(count, 1))")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(AppStoreColors.primaryText)
+                    .padding(.horizontal, 12)
+                    .frame(height: 32)
+                    .appStoreGlassPill()
+
+                Spacer()
+
+                Button {
+                    dismiss()
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 15, weight: .bold))
+                        .foregroundStyle(AppStoreColors.primaryText)
+                        .frame(width: 36, height: 36)
+                        .appStoreGlassCircle()
                 }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Close screenshots")
             }
+            .padding(.horizontal, AppStoreSpacing.md)
+            .padding(.top, AppStoreSpacing.xs)
         }
     }
 }

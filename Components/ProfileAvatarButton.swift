@@ -1,12 +1,13 @@
 import SwiftUI
 
-/// Circular 34x34pt profile avatar button placed in the top-right corner of Today,
-/// Games, and Apps feeds. Tapping opens `AccountSheetView` as a modal sheet.
+/// Circular 38×38pt neutral App Store profile button placed inline with the page title
+/// on Today, Games, Apps, Arcade, and Search. Tapping opens `AccountSheetView`.
 struct ProfileAvatarButton: View {
     let initials: String
     let theme: AppColorTheme
     let onTap: (() -> Void)?
 
+    @Environment(\.displayScale) private var displayScale
     @State private var isShowingAccount = false
 
     init(
@@ -29,20 +30,16 @@ struct ProfileAvatarButton: View {
         } label: {
             ZStack {
                 Circle()
-                    .fill(theme.gradient)
+                    .fill(Color(uiColor: .secondarySystemFill))
 
-                Text(initials)
-                    .font(.system(size: 13, weight: .semibold, design: .rounded))
+                Image(systemName: "person.fill")
+                    .font(.system(size: TodayPixelSpec.avatarSymbolSize, weight: .semibold))
                     .foregroundStyle(.white)
             }
-            .frame(width: 34, height: 34)
-            .overlay {
-                Circle()
-                    .strokeBorder(AppStoreColors.hairlineBorder, lineWidth: 0.5)
-            }
+            .frame(width: TodayPixelSpec.avatarSize, height: TodayPixelSpec.avatarSize)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Account")
+        .accessibilityLabel("Tài khoản")
         .sheet(isPresented: $isShowingAccount) {
             AccountSheetView(initials: initials, theme: theme)
         }
@@ -52,29 +49,27 @@ struct ProfileAvatarButton: View {
 // MARK: - Previews
 
 #Preview("Light Mode") {
-    NavigationStack {
-        Color.clear
-            .background(AppStoreColors.background)
-            .navigationTitle("Today")
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    ProfileAvatarButton()
-                }
-            }
+    HStack {
+        Text("Hôm nay")
+            .font(.system(size: TodayPixelSpec.pageTitleFontSize, weight: .bold))
+        Spacer()
+        ProfileAvatarButton()
     }
+    .padding(.horizontal, TodayPixelSpec.horizontalPadding)
+    .frame(maxWidth: .infinity, maxHeight: .infinity)
+    .background(AppStoreColors.background)
     .preferredColorScheme(.light)
 }
 
 #Preview("Dark Mode") {
-    NavigationStack {
-        Color.clear
-            .background(AppStoreColors.background)
-            .navigationTitle("Today")
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    ProfileAvatarButton()
-                }
-            }
+    HStack {
+        Text("Hôm nay")
+            .font(.system(size: TodayPixelSpec.pageTitleFontSize, weight: .bold))
+        Spacer()
+        ProfileAvatarButton()
     }
+    .padding(.horizontal, TodayPixelSpec.horizontalPadding)
+    .frame(maxWidth: .infinity, maxHeight: .infinity)
+    .background(AppStoreColors.background)
     .preferredColorScheme(.dark)
 }

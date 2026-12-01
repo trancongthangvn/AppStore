@@ -21,18 +21,18 @@ enum AppStoreSpacing {
 
 /// Continuous corner radius (squircle) presets for App Store surfaces and icons.
 enum AppStoreRadius {
-    /// Large editorial hero card on the Today tab.
-    static let editorialCard: CGFloat = 22
-    /// Horizontal featured banner on Apps & Games tabs.
-    static let featuredBanner: CGFloat = 14
+    /// Large editorial hero card on the Today tab (iOS 17/18 exact spec: 16pt).
+    static let editorialCard: CGFloat = 16
+    /// Horizontal featured banner on Apps & Games tabs (exact spec: 10pt).
+    static let featuredBanner: CGFloat = 10
     /// Primary app icon on the App Detail header.
     static let appIconLarge: CGFloat = 26
-    /// Standard app icon in Top Charts and horizontal shelves.
-    static let appIconMedium: CGFloat = 14
+    /// Standard app icon in Top Charts and horizontal shelves (62 * 0.2237 ≈ 13.8pt).
+    static let appIconMedium: CGFloat = 13.8
     /// Compact app icon in Today card footers or mini rows.
     static let appIconSmall: CGFloat = 10
     /// App preview screenshots in galleries.
-    static let screenshot: CGFloat = 16
+    static let screenshot: CGFloat = 18
 }
 
 // MARK: - Semantic Colors
@@ -43,8 +43,8 @@ enum AppStoreColors {
     static let secondaryBackground = Color(uiColor: .secondarySystemBackground)
     static let groupedBackground = Color(uiColor: .systemGroupedBackground)
     static let cardBackground = Color(uiColor: .secondarySystemGroupedBackground)
-    /// Neutral pill fill used behind the GET / Open button.
-    static let pillBackground = Color(uiColor: .tertiarySystemFill)
+    /// Neutral pill fill used behind the Get / Open button (exact spec: secondarySystemFill).
+    static let pillBackground = Color(uiColor: .secondarySystemFill)
     /// Signature App Store interactive tint color.
     static let accent = Color.blue
     /// Subtle hairline border framing app icons and screenshots against matching backgrounds.
@@ -67,7 +67,7 @@ enum AppStoreTypography {
     static let eyebrow: Font = .system(size: 11, weight: .semibold)
     static let appTitle: Font = .system(size: 16, weight: .medium)
     static let appSubtitle: Font = .system(size: 13, weight: .regular)
-    static let getButtonText: Font = .system(size: 14, weight: .bold)
+    static let getButtonText: Font = .system(size: 15, weight: .bold)
 
     enum Style {
         case largeTitle
@@ -423,6 +423,25 @@ struct ThemeShowcaseView: View {
         Text(title)
             .appStoreTypography(.sectionTitle)
             .foregroundStyle(AppStoreColors.primaryText)
+    }
+}
+
+// MARK: - iOS 26 Liquid Glass Modifiers
+
+extension View {
+    /// Applies interactive iOS 26 Liquid Glass capsule styling for pills and floating controls.
+    func appStoreGlassPill() -> some View {
+        glassEffect(.regular.interactive(), in: .capsule)
+    }
+
+    /// Applies iOS 26 Liquid Glass card styling with continuous squircle geometry.
+    func appStoreGlassCard(radius: CGFloat = AppStoreRadius.editorialCard) -> some View {
+        glassEffect(.regular, in: .rect(cornerRadius: radius, style: .continuous))
+    }
+
+    /// Applies interactive circular iOS 26 Liquid Glass styling for floating icon buttons.
+    func appStoreGlassCircle() -> some View {
+        glassEffect(.regular.interactive(), in: .circle)
     }
 }
 

@@ -6,6 +6,14 @@ struct CategoryPillsBar: View {
     let categories: [AppCategoryItem]
     var onSelectCategory: ((AppCategoryItem) -> Void)? = nil
 
+    @Environment(\.colorScheme) private var colorScheme
+
+    private var pillFillColor: Color {
+        colorScheme == .light
+            ? Color(uiColor: .secondarySystemBackground)
+            : Color(uiColor: .tertiarySystemBackground)
+    }
+
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             LazyHStack(spacing: AppStoreSpacing.xs) {
@@ -32,23 +40,23 @@ struct CategoryPillsBar: View {
                 }
             }
         }
-        .contentMargins(.horizontal, AppStoreSpacing.horizontalPadding, for: .scrollContent)
+        .contentMargins(.horizontal, 16, for: .scrollContent)
     }
 
     private func pillLabel(for category: AppCategoryItem) -> some View {
         HStack(spacing: 6) {
             Image(systemName: category.iconSymbol)
-                .font(.system(size: 13, weight: .semibold))
+                .font(.system(size: 14, weight: .semibold))
                 .foregroundStyle(category.color.accentColor)
 
             Text(category.name)
-                .font(.system(size: 14, weight: .medium))
+                .font(.system(size: 14, weight: .semibold))
                 .foregroundStyle(AppStoreColors.primaryText)
                 .lineLimit(1)
         }
-        .padding(.horizontal, AppStoreSpacing.sm)
-        .padding(.vertical, AppStoreSpacing.xs)
-        .background(AppStoreColors.secondaryBackground, in: Capsule())
+        .padding(.horizontal, 14)
+        .frame(height: 38)
+        .background(pillFillColor, in: Capsule())
         .overlay {
             Capsule()
                 .strokeBorder(AppStoreColors.hairlineBorder, lineWidth: 0.5)

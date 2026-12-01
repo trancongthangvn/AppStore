@@ -6,15 +6,18 @@ struct AppShelfColumnCarousel: View {
     let apps: [AppItem]
     let showRank: Bool
     let rowsPerColumn: Int
+    let onSelectApp: ((AppItem) -> Void)?
 
     init(
         apps: [AppItem],
         showRank: Bool = false,
-        rowsPerColumn: Int = 3
+        rowsPerColumn: Int = 3,
+        onSelectApp: ((AppItem) -> Void)? = nil
     ) {
         self.apps = apps
         self.showRank = showRank
         self.rowsPerColumn = max(1, rowsPerColumn)
+        self.onSelectApp = onSelectApp
     }
 
     private struct ColumnChunk: Identifiable {
@@ -46,10 +49,14 @@ struct AppShelfColumnCarousel: View {
                                 app: app,
                                 rank: showRank ? rankNumber : nil,
                                 showDivider: rowIndex < column.items.count - 1,
-                                showIAPCaption: true
+                                showIAPCaption: true,
+                                onSelect: onSelectApp.map { callback in
+                                    { callback(app) }
+                                }
                             )
                         }
                     }
+                    .frame(minHeight: CGFloat(rowsPerColumn) * 76, alignment: .top)
                     .containerRelativeFrame(.horizontal) { length, _ in
                         // `length` already accounts for 40pt horizontal contentMargins -> `length - 8` == `screenWidth - 48`
                         max(length - 8, 280)

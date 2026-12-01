@@ -286,7 +286,7 @@ enum MockData {
         languageText: "+10 More",
         version: "2.1.4",
         whatsNew: "Introducing Live Photo frames for shared albums and instant transcript summaries for long voice notes.",
-        description: "CircleSpace Private Messaging is a quiet corner of the internet reserved strictly for your closest friends and family—free from algorithms, ads, and public follower counts. Share full-resolution photo rolls, swap spontaneous voice memos, and pin shared weekend plans inside encrypted group rooms. Clean chronologically ordered feeds ensure you never miss a moment from the people who actually matter. Designed from day one for privacy and genuine connection.",
+        description: "CircleSpace Private Messaging is a quiet corner of the internet reserved strictly for your closest friends and family, free from algorithms, ads, and public follower counts. Share full-resolution photo rolls, swap spontaneous voice memos, and pin shared weekend plans inside encrypted group rooms. Clean chronologically ordered feeds ensure you never miss a moment from the people who actually matter. Designed from day one for privacy and genuine connection.",
         screenshots: [
             ScreenshotMock(title: "No Algorithms, Ever", subtitle: "Chronological updates from your inner circle", theme: .violet, sfSymbol: "person.3.sequence.fill"),
             ScreenshotMock(title: "Shared Photo Rolls", subtitle: "Full-resolution albums synced with friends", theme: .sunset, sfSymbol: "photo.stack.fill"),
@@ -367,7 +367,7 @@ enum MockData {
         languageText: "+16 More",
         version: "1.8.2",
         whatsNew: "Includes the bonus 'Echoing Courtyard' epilogue featuring 5 new impossible-geometry chapters and an interactive photo mode.",
-        description: "Monolith is a serene architectural puzzle journey where rotating impossible staircases reveals hidden pathways across surreal sandstone sanctuaries. Every chapter introduces a fresh perspective mechanic—from shifting shadows to mirrored water—without a single word of tutorial clutter. Accompanied by a reactive cello and ambient synth score that evolves with every turn, each puzzle feels like solving a living sculpture. Play entirely offline with no ads, timers, or interruptions from start to finish.",
+        description: "Monolith is a serene architectural puzzle journey where rotating impossible staircases reveals hidden pathways across surreal sandstone sanctuaries. Every chapter introduces a fresh perspective mechanic, from shifting shadows to mirrored water, without a single word of tutorial clutter. Accompanied by a reactive cello and ambient synth score that evolves with every turn, each puzzle feels like solving a living sculpture. Play entirely offline with no ads, timers, or interruptions from start to finish.",
         screenshots: [
             ScreenshotMock(title: "Impossible Geometry", subtitle: "Twist perspective to bridge disconnected worlds", theme: .teal, sfSymbol: "cube.fill"),
             ScreenshotMock(title: "Handcrafted Chapters", subtitle: "24 sculptural monuments filled with quiet surprises", theme: .ocean, sfSymbol: "building.columns.fill"),
@@ -419,7 +419,7 @@ enum MockData {
         languageText: "+7 More",
         version: "1.4.0",
         whatsNew: "Autumn Harvest Festival update adds cozy lantern crafting, 12 new islander side stories, and seamless iCloud cross-save.",
-        description: "Solstice drops you onto a sleepy lighthouse island where seasons shift gently and every neighbor has a story waiting over a warm cup of tea. Restore forgotten coastal trails, forage wildflowers, sail between tiny coves, and sketch rare seabirds in your illustrated field journal. There are no fail states or stressful countdowns—just warm watercolor visuals, tactile sound design, and heartfelt storytelling at your own pace. A complete premium indie adventure playable fully offline.",
+        description: "Solstice drops you onto a sleepy lighthouse island where seasons shift gently and every neighbor has a story waiting over a warm cup of tea. Restore forgotten coastal trails, forage wildflowers, sail between tiny coves, and sketch rare seabirds in your illustrated field journal. There are no fail states or stressful countdowns, just warm watercolor visuals, tactile sound design, and heartfelt storytelling at your own pace. A complete premium indie adventure playable fully offline.",
         screenshots: [
             ScreenshotMock(title: "Living Watercolor World", subtitle: "Explore sunlit cliffs, tide pools & cedar forests", theme: .amber, sfSymbol: "sun.and.horizon.fill"),
             ScreenshotMock(title: "Heartfelt Characters", subtitle: "Befriend quirky islanders & restore the lighthouse", theme: .sunset, sfSymbol: "heart.fill"),
@@ -737,7 +737,7 @@ enum MockData {
         languageText: "+10 More",
         version: "1.5.2",
         whatsNew: "Autumn Rain EP adds 10 chill lo-fi tracks and a new two-finger Chill Flow difficulty.",
-        description: "Velvet Beat+ pairs expressive lo-fi jazz and indie electronic tracks with hypnotic visual tap ribbons. Unlock hand-illustrated vinyl sleeves as you master over 80 curated songs with ultra-low-latency touch response and subtle haptic ticks. No energy bars, no song paywalls—every album is unlocked from the start on Apple Arcade.",
+        description: "Velvet Beat+ pairs expressive lo-fi jazz and indie electronic tracks with hypnotic visual tap ribbons. Unlock hand-illustrated vinyl sleeves as you master over 80 curated songs with ultra-low-latency touch response and subtle haptic ticks. No energy bars and no song paywalls: every album is unlocked from the start on Apple Arcade.",
         screenshots: [
             ScreenshotMock(title: "80+ Curated Tracks", subtitle: "Lo-fi jazz, city pop & ambient piano", theme: .crimson, sfSymbol: "opticaldisc.fill"),
             ScreenshotMock(title: "Tactile Rhythm Flow", subtitle: "Zero-latency touch & calibrated haptics", theme: .sunset, sfSymbol: "hand.tap.fill"),
@@ -764,7 +764,7 @@ enum MockData {
         languageText: "+12 More",
         version: "2.0.4",
         whatsNew: "Added Highland Castles biome, seasonal trade ships, and 1-tap undo for peaceful city planning.",
-        description: "Pocket Realms+ lets you grow bustling miniature kingdoms on floating emerald islands in quick five-minute turns. Balance windmills, coastal harbors, and stone watchtowers as seasons roll across your tiny diorama. Play in relaxed Creative mode or test your planning skills in Strategic Expeditions—completely free of ads and in-app purchases on Apple Arcade.",
+        description: "Pocket Realms+ lets you grow bustling miniature kingdoms on floating emerald islands in quick five-minute turns. Balance windmills, coastal harbors, and stone watchtowers as seasons roll across your tiny diorama. Play in relaxed Creative mode or test your planning skills in Strategic Expeditions, completely free of ads and in-app purchases on Apple Arcade.",
         screenshots: [
             ScreenshotMock(title: "Living Dioramas", subtitle: "Watch tiny villagers, mills & ships thrive", theme: .emerald, sfSymbol: "leaf.fill"),
             ScreenshotMock(title: "Smart Tile Synergies", subtitle: "Place farms, ports & towers for bonus yields", theme: .forest, sfSymbol: "hexagon.fill"),
@@ -797,7 +797,7 @@ enum MockData {
             heroSymbol: "camera.aperture",
             featuredApps: [lumina],
             storyBody: """
-            Great mobile photography rarely happens by accident—it comes from slowing down just enough to notice how light falls across a street corner. Lumina strips away algorithmic clutter and puts shutter speed, exposure compensation, and film emulation right under your thumb.
+            Great mobile photography rarely happens by accident. It comes from slowing down just enough to notice how light falls across a street corner. Lumina strips away algorithmic clutter and puts shutter speed, exposure compensation, and film emulation right under your thumb.
 
             Built by a small team of optical engineers in Stockholm, Lumina's 48MP ProRAW pipeline preserves delicate highlight roll-off without artificial over-sharpening. Whether you're capturing quiet morning coffee or twilight reflections, every frame feels intentionally composed.
             """
@@ -813,7 +813,7 @@ enum MockData {
             storyBody: """
             The best utility apps fade into the background and let your own work take center stage. From Zenith's calm daily focus sprints to Draftboard's lightning-fast Markdown library, every app in this handpicked collection respects your attention and shines in both Light and Dark Mode.
 
-            Pair them with LedgerFlow for effortless monthly budgeting and ProStudio when inspiration strikes on the go—a compact toolkit ready for every part of your day.
+            Pair them with LedgerFlow for effortless monthly budgeting and ProStudio when inspiration strikes on the go. It is a compact toolkit ready for every part of your day.
             """
         ),
         EditorialItem(
@@ -1156,7 +1156,7 @@ enum MockData {
 
     /// Trending App Store search suggestions displayed on the Search tab.
     static let trendingSearchTerms: [String] = [
-        "AI Photo Editor",
+        "Photo Editor",
         "Offline Games",
         "Habit Tracker",
         "Budget Planner",

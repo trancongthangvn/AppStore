@@ -7,7 +7,7 @@ struct EditorialCardButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .scaleEffect(configuration.isPressed ? 0.97 : 1.0)
-            .animation(.spring(response: 0.3, dampingFraction: 0.7), value: configuration.isPressed)
+            .animation(.spring(duration: 0.35, bounce: 0.2), value: configuration.isPressed)
     }
 }
 
@@ -26,14 +26,16 @@ private struct PressStateReportingButtonStyle: ButtonStyle {
 
 // MARK: - Editorial Card View
 
-/// Full-bleed editorial card for the Today tab supporting `.appOfTheDay`, `.story`,
-/// and `.collection` layouts with continuous squircle corners and adaptive shadows.
+/// Full-bleed editorial card for the Today (`Hôm nay`) tab calibrated 1:1 via `TodayPixelSpec`:
+/// 465pt height, 22pt continuous squircle, full-bleed scaled artwork, multi-stop lower scrim
+/// (`42% -> 100%`), lower text stack, and edge-to-edge 76pt app footer.
 struct EditorialCardView: View {
     let item: EditorialItem
     let onSelectApp: (AppItem) -> Void
     let onSelectCard: (EditorialItem) -> Void
 
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.displayScale) private var displayScale
     @State private var isCardPressed = false
 
     var body: some View {
@@ -47,91 +49,99 @@ struct EditorialCardView: View {
                 collectionCard
             }
         }
-        .squircle(AppStoreRadius.editorialCard)
+        .squircle(TodayPixelSpec.cardCornerRadius)
         .overlay {
             if item.style == .collection {
-                RoundedRectangle(cornerRadius: AppStoreRadius.editorialCard, style: .continuous)
-                    .strokeBorder(AppStoreColors.hairlineBorder, lineWidth: 0.5)
+                RoundedRectangle(cornerRadius: TodayPixelSpec.cardCornerRadius, style: .continuous)
+                    .strokeBorder(
+                        AppStoreColors.hairlineBorder,
+                        lineWidth: TodayPixelSpec.hairlineWidth(for: displayScale)
+                    )
             }
         }
         .shadow(
-            color: Color.black.opacity(colorScheme == .light ? 0.14 : 0.32),
-            radius: 14,
+            color: Color.black.opacity(
+                colorScheme == .light
+                    ? TodayPixelSpec.shadowLightOpacity
+                    : TodayPixelSpec.shadowDarkOpacity
+            ),
+            radius: TodayPixelSpec.shadowRadius,
             x: 0,
-            y: 8
+            y: TodayPixelSpec.shadowY
         )
         .scaleEffect(isCardPressed ? 0.97 : 1.0)
-        .animation(.spring(response: 0.3, dampingFraction: 0.7), value: isCardPressed)
+        .animation(.spring(duration: 0.35, bounce: 0.2), value: isCardPressed)
     }
 
-    // MARK: - 1. App of the Day Card
+    // MARK: - 1. App of the Day / Featured Hero Card
 
     private var appOfTheDayCard: some View {
-        ZStack(alignment: .bottom) {
-            Button {
-                onSelectCard(item)
-            } label: {
-                ZStack(alignment: .topLeading) {
-                    item.heroTheme.gradient
+        ZStack {
+            // Full-bleed artwork + lower multi-stop scrim (42% -> 100%, zero top dark band)
+            heroArtworkBackground
+            lowerMultiStopScrim
 
-                    // Decorative centered SF Symbol artwork
-                    Image(systemName: item.heroSymbol)
-                        .font(.system(size: 148, weight: .semibold))
-                        .symbolRenderingMode(.hierarchical)
-                        .foregroundStyle(.white.opacity(0.24))
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .offset(y: -12)
+            // Unified vertical layout: interactive story area on top + edge-to-edge 76pt footer at bottom
+            VStack(spacing: 0) {
+                Button {
+                    onSelectCard(item)
+                } label: {
+                    VStack(alignment: .leading, spacing: TodayPixelSpec.cardTextSpacing) {
+                        Spacer(minLength: 0)
 
-                    // Subtle readability scrims
-                    LinearGradient(
-                        colors: [.black.opacity(0.32), .clear, .black.opacity(0.28)],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
-
-                    VStack(alignment: .leading, spacing: AppStoreSpacing.xxs) {
                         Text(item.eyebrow)
-                            .appStoreTypography(.eyebrow)
-                            .foregroundStyle(.white.opacity(0.86))
+                            .font(.system(size: TodayPixelSpec.cardEyebrowFontSize, weight: .semibold))
+                            .textCase(.uppercase)
+                            .tracking(TodayPixelSpec.cardEyebrowTracking)
+                            .foregroundStyle(.white.opacity(0.82))
 
                         Text(item.title)
-                            .appStoreTypography(.editorialTitle)
+                            .font(.system(size: TodayPixelSpec.cardTitleFontSize, weight: .bold))
+                            .lineSpacing(TodayPixelSpec.cardTitleLineSpacing)
                             .foregroundStyle(.white)
                             .multilineTextAlignment(.leading)
                             .lineLimit(3)
-                    }
-                    .padding(AppStoreSpacing.lg)
-                }
-                .frame(maxWidth: .infinity)
-                .frame(height: 425)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(PressStateReportingButtonStyle(isPressed: $isCardPressed))
 
-            if let primaryApp = item.primaryApp {
-                appOfTheDayFooter(app: primaryApp)
+                        Text(resolvedSubtitle)
+                            .font(.system(size: TodayPixelSpec.cardSubtitleFontSize, weight: .regular))
+                            .foregroundStyle(.white.opacity(0.88))
+                            .multilineTextAlignment(.leading)
+                            .lineLimit(2)
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+                    .padding(.horizontal, TodayPixelSpec.cardInnerHorizontalPadding)
+                    .padding(.bottom, TodayPixelSpec.cardTextBottomPadding)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(PressStateReportingButtonStyle(isPressed: $isCardPressed))
+
+                if let primaryApp = item.primaryApp {
+                    appOfTheDayFooter(app: primaryApp)
+                }
             }
         }
-        .frame(height: 425)
+        .frame(maxWidth: .infinity)
+        .frame(height: TodayPixelSpec.heroCardHeight)
+        .clipped()
     }
 
     private func appOfTheDayFooter(app: AppItem) -> some View {
-        HStack(spacing: AppStoreSpacing.sm) {
+        HStack(alignment: .center, spacing: 12) {
             Button {
                 onSelectApp(app)
             } label: {
-                HStack(spacing: AppStoreSpacing.sm) {
-                    AppIconView(app: app, size: .small)
+                HStack(alignment: .center, spacing: 12) {
+                    AppIconView(app: app, size: TodayPixelSpec.footerIconSize)
 
                     VStack(alignment: .leading, spacing: 2) {
                         Text(app.name)
-                            .appStoreTypography(.appTitle)
+                            .font(.system(size: TodayPixelSpec.footerAppTitleFontSize, weight: .semibold))
                             .foregroundStyle(.white)
                             .lineLimit(1)
                             .truncationMode(.tail)
 
                         Text(app.subtitle)
-                            .appStoreTypography(.appSubtitle)
+                            .font(.system(size: TodayPixelSpec.footerAppSubtitleFontSize, weight: .regular))
                             .foregroundStyle(.white.opacity(0.8))
                             .lineLimit(1)
                             .truncationMode(.tail)
@@ -142,16 +152,24 @@ struct EditorialCardView: View {
             }
             .buttonStyle(.plain)
 
+            Spacer(minLength: 8)
+
             GetButton(
                 app: app,
                 style: .onDark,
-                showIAPCaption: false
+                showIAPCaption: true
             )
             .layoutPriority(1)
         }
-        .padding(.horizontal, AppStoreSpacing.md)
-        .padding(.vertical, AppStoreSpacing.sm)
-        .background(.ultraThinMaterial)
+        .padding(.horizontal, TodayPixelSpec.footerHorizontalPadding)
+        .frame(maxWidth: .infinity)
+        .frame(height: TodayPixelSpec.footerHeight)
+        .background {
+            ZStack {
+                Rectangle().fill(.ultraThinMaterial)
+                Color.black.opacity(TodayPixelSpec.footerOverlayDarkOpacity)
+            }
+        }
         .environment(\.colorScheme, .dark)
     }
 
@@ -162,54 +180,42 @@ struct EditorialCardView: View {
             onSelectCard(item)
         } label: {
             ZStack(alignment: .bottomLeading) {
-                item.heroTheme.gradient
+                heroArtworkBackground
+                lowerMultiStopScrim
 
-                // Artistic oversized symbol
-                Image(systemName: item.heroSymbol)
-                    .font(.system(size: 164, weight: .regular))
-                    .symbolRenderingMode(.hierarchical)
-                    .foregroundStyle(.white.opacity(0.24))
-                    .rotationEffect(.degrees(-8))
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .offset(y: -44)
-
-                // Bottom dark scrim for high-contrast text legibility
-                LinearGradient(
-                    stops: [
-                        .init(color: .clear, location: 0.35),
-                        .init(color: .black.opacity(0.68), location: 1.0)
-                    ],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
-
-                VStack(alignment: .leading, spacing: AppStoreSpacing.xs) {
+                VStack(alignment: .leading, spacing: TodayPixelSpec.cardTextSpacing) {
                     Text(item.eyebrow)
-                        .appStoreTypography(.eyebrow)
-                        .foregroundStyle(.white.opacity(0.84))
+                        .font(.system(size: TodayPixelSpec.cardEyebrowFontSize, weight: .semibold))
+                        .textCase(.uppercase)
+                        .tracking(TodayPixelSpec.cardEyebrowTracking)
+                        .foregroundStyle(.white.opacity(0.82))
 
                     Text(item.title)
-                        .appStoreTypography(.editorialTitle)
+                        .font(.system(size: TodayPixelSpec.cardTitleFontSize, weight: .bold))
+                        .lineSpacing(TodayPixelSpec.cardTitleLineSpacing)
                         .foregroundStyle(.white)
                         .multilineTextAlignment(.leading)
                         .lineLimit(3)
 
-                    Text(item.subtitle)
-                        .appStoreTypography(.appSubtitle)
+                    Text(resolvedSubtitle)
+                        .font(.system(size: TodayPixelSpec.cardSubtitleFontSize, weight: .regular))
                         .foregroundStyle(.white.opacity(0.88))
                         .multilineTextAlignment(.leading)
                         .lineLimit(2)
                 }
-                .padding(AppStoreSpacing.lg)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, TodayPixelSpec.cardInnerHorizontalPadding)
+                .padding(.bottom, TodayPixelSpec.cardTextBottomPadding)
             }
             .frame(maxWidth: .infinity)
-            .frame(height: 425)
+            .frame(height: TodayPixelSpec.heroCardHeight)
+            .clipped()
             .contentShape(Rectangle())
         }
         .buttonStyle(PressStateReportingButtonStyle(isPressed: $isCardPressed))
     }
 
-    // MARK: - 3. Collection Card
+    // MARK: - 3. Dark Collection Card
 
     private var collectionCard: some View {
         VStack(alignment: .leading, spacing: AppStoreSpacing.sm) {
@@ -218,11 +224,14 @@ struct EditorialCardView: View {
             } label: {
                 VStack(alignment: .leading, spacing: AppStoreSpacing.xxs) {
                     Text(item.eyebrow)
-                        .appStoreTypography(.eyebrow)
+                        .font(.system(size: TodayPixelSpec.cardEyebrowFontSize, weight: .semibold))
+                        .textCase(.uppercase)
+                        .tracking(TodayPixelSpec.cardEyebrowTracking)
                         .foregroundStyle(AppStoreColors.secondaryText)
 
                     Text(item.title)
-                        .appStoreTypography(.editorialTitle)
+                        .font(.system(size: TodayPixelSpec.cardTitleFontSize, weight: .bold))
+                        .lineSpacing(TodayPixelSpec.cardTitleLineSpacing)
                         .foregroundStyle(AppStoreColors.primaryText)
                         .multilineTextAlignment(.leading)
                         .lineLimit(2)
@@ -239,6 +248,7 @@ struct EditorialCardView: View {
                         app: app,
                         rank: nil,
                         iconSize: .small,
+                        titleLineLimit: 1,
                         showDivider: index < apps.count - 1,
                         showIAPCaption: false,
                         buttonStyle: .tinted,
@@ -247,9 +257,69 @@ struct EditorialCardView: View {
                 }
             }
         }
-        .padding(AppStoreSpacing.lg)
-        .frame(maxWidth: .infinity, minHeight: 420, alignment: .topLeading)
+        .padding(TodayPixelSpec.cardInnerHorizontalPadding)
+        .frame(maxWidth: .infinity, alignment: .topLeading)
         .background(AppStoreColors.cardBackground)
+    }
+
+    // MARK: - Shared Helpers
+
+    private var resolvedSubtitle: String {
+        let trimmed = item.subtitle.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !trimmed.isEmpty {
+            return trimmed
+        }
+        if let app = item.primaryApp {
+            return "Khám phá trải nghiệm nổi bật cùng \(app.name) trên iPhone."
+        }
+        return "Tuyển chọn nổi bật từ đội ngũ biên tập App Store."
+    }
+
+    private var heroArtworkBackground: some View {
+        ZStack {
+            item.heroTheme.gradient
+
+            if let heroImageURL = item.primaryApp?.screenshotURLs.first ?? item.primaryApp?.screenshots.first?.imageURL {
+                CachedAsyncImage(
+                    url: heroImageURL,
+                    contentMode: .fill,
+                    targetSize: CGSize(width: 420, height: TodayPixelSpec.heroCardHeight)
+                ) {
+                    item.heroTheme.gradient
+                }
+                .scaleEffect(TodayPixelSpec.heroImageScale)
+                .clipped()
+            } else if let primaryApp = item.primaryApp, primaryApp.iconURL != nil {
+                AppIconView(app: primaryApp, size: .large)
+                    .shadow(color: .black.opacity(0.28), radius: 20, y: 10)
+            } else {
+                Image(systemName: item.heroSymbol)
+                    .font(.system(size: 148, weight: .semibold))
+                    .symbolRenderingMode(.hierarchical)
+                    .foregroundStyle(.white.opacity(0.24))
+                    .offset(y: -12)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .clipped()
+    }
+
+    /// Multi-stop lower scrim (`42% -> 100%`, opacity `0.0 -> 0.35 -> 0.72 -> 0.88`)
+    /// harmonizing with `item.heroTheme` and leaving the upper artwork completely clear.
+    private var lowerMultiStopScrim: some View {
+        let baseTone = item.heroTheme.colors.last ?? .black
+
+        return LinearGradient(
+            stops: [
+                .init(color: .clear, location: 0.42),
+                .init(color: baseTone.opacity(0.35), location: 0.58),
+                .init(color: Color.black.opacity(0.72), location: 0.78),
+                .init(color: Color.black.opacity(0.88), location: 1.0)
+            ],
+            startPoint: .top,
+            endPoint: .bottom
+        )
+        .allowsHitTesting(false)
     }
 }
 
@@ -258,7 +328,7 @@ struct EditorialCardView: View {
 private struct EditorialCardPreviewCatalog: View {
     var body: some View {
         ScrollView {
-            VStack(spacing: AppStoreSpacing.xl) {
+            VStack(spacing: TodayPixelSpec.cardSpacing) {
                 ForEach(MockData.todayEditorials.prefix(3)) { editorial in
                     EditorialCardView(
                         item: editorial,
@@ -268,7 +338,7 @@ private struct EditorialCardPreviewCatalog: View {
                 }
             }
             .padding(.vertical, AppStoreSpacing.lg)
-            .appStoreHorizontalPadding()
+            .padding(.horizontal, TodayPixelSpec.horizontalPadding)
         }
         .background(AppStoreColors.background)
     }
@@ -276,10 +346,12 @@ private struct EditorialCardPreviewCatalog: View {
 
 #Preview("Light Mode") {
     EditorialCardPreviewCatalog()
+        .environment(AppDownloadStore())
         .preferredColorScheme(.light)
 }
 
 #Preview("Dark Mode") {
     EditorialCardPreviewCatalog()
+        .environment(AppDownloadStore())
         .preferredColorScheme(.dark)
 }

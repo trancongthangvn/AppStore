@@ -44,7 +44,9 @@ struct SeeAllAppsView: View {
             .padding(.vertical, AppStoreSpacing.sm)
             .appStoreHorizontalPadding()
         }
+        .scrollEdgeEffectStyle(.soft, for: .all)
         .background(AppStoreColors.background)
+        .toolbarVisibility(.visible, for: .navigationBar)
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.large)
     }

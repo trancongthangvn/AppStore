@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Reusable iOS App Store squircle app icon rendered with `AppColorTheme` gradients,
-/// a proportionally scaled SF Symbol, continuous corner radius (~22.5%), and hairline border.
+/// Reusable iOS App Store squircle app icon powered by `CachedAsyncImage` for flicker-free
+/// scrolling. Prioritizes real `iconURL` artwork and falls back to `AppColorTheme` + SF Symbol.
 struct AppIconView: View {
     enum Size: CGFloat, CaseIterable, Hashable, Sendable {
         case small = 44
@@ -12,37 +12,65 @@ struct AppIconView: View {
     let symbol: String
     let style: AppColorTheme
     let size: CGFloat
+    let iconURL: URL?
 
-    init(symbol: String, style: AppColorTheme, size: Size = .medium) {
+    init(symbol: String, style: AppColorTheme, size: Size = .medium, iconURL: URL? = nil) {
         self.symbol = symbol
         self.style = style
         self.size = size.rawValue
+        self.iconURL = iconURL
     }
 
-    init(symbol: String, style: AppColorTheme, size: CGFloat) {
+    init(symbol: String, style: AppColorTheme, size: CGFloat, iconURL: URL? = nil) {
         self.symbol = symbol
         self.style = style
         self.size = size
+        self.iconURL = iconURL
     }
 
     init(app: AppItem, size: Size = .medium) {
         self.symbol = app.iconSymbol
         self.style = app.iconStyle
         self.size = size.rawValue
+        self.iconURL = app.iconURL
     }
 
     init(app: AppItem, size: CGFloat) {
         self.symbol = app.iconSymbol
         self.style = app.iconStyle
         self.size = size
+        self.iconURL = app.iconURL
     }
 
-    /// Standard iOS icon squircle corner ratio (~22.5% of icon dimension).
+    /// Exact Apple iOS app icon squircle proportion (`size * 0.2237`).
     private var cornerRadius: CGFloat {
-        size * 0.225
+        size * 0.2237
     }
 
     var body: some View {
+        Group {
+            if let iconURL {
+                CachedAsyncImage(
+                    url: iconURL,
+                    contentMode: .fill,
+                    targetSize: CGSize(width: size, height: size)
+                ) {
+                    fallbackIcon
+                }
+            } else {
+                fallbackIcon
+            }
+        }
+        .frame(width: size, height: size)
+        .squircle(cornerRadius)
+        .overlay {
+            RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.1), lineWidth: 0.5)
+        }
+        .accessibilityHidden(true)
+    }
+
+    private var fallbackIcon: some View {
         ZStack {
             style.gradient
 
@@ -54,13 +82,6 @@ struct AppIconView: View {
                 .frame(width: size * 0.72, height: size * 0.72)
                 .shadow(color: .black.opacity(0.14), radius: size * 0.04, x: 0, y: size * 0.02)
         }
-        .frame(width: size, height: size)
-        .squircle(cornerRadius)
-        .overlay {
-            RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                .strokeBorder(AppStoreColors.hairlineBorder, lineWidth: 0.5)
-        }
-        .accessibilityHidden(true)
     }
 }
 

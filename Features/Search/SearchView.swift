@@ -1,40 +1,209 @@
 import SwiftUI
 
-/// Full App Store Search tab using the unified `AppStorePageHeader` (0pt-aligned across all 5 tabs),
-/// an interactive search bar, Discover trending queries, 5 Suggested apps, 2-column Browse Categories,
-/// and real-time search results with 3-column mini screenshot previews.
+/// Full iOS 18 App Store Search tab featuring Discover trending queries, Suggested apps,
+/// 2-column Browse Categories, infinitely scrollable dynamic discovery sections via
+/// `StoreSectionRenderer`, and debounced Live Search with "Load More Results" pagination.
 struct SearchView: View {
     var onAccountTap: (() -> Void)? = nil
+    var onSelectApp: ((AppItem) -> Void)? = nil
+    var onSelectSeeAll: ((SeeAllAppsRoute) -> Void)? = nil
+
+    @Environment(AppStoreDataStore.self) private var dataStore: AppStoreDataStore?
 
     @State private var searchText: String
-    @FocusState private var isSearchFieldFocused: Bool
+    @State private var liveSearchResults: [AppItem] = []
+    @State private var completedQuery: String = ""
+    @State private var isSearching = false
+    @State private var currentSearchLimit = 20
+    @State private var isLoadingMoreResults = false
 
     init(
         initialSearchText: String = "",
-        onAccountTap: (() -> Void)? = nil
+        onAccountTap: (() -> Void)? = nil,
+        onSelectApp: ((AppItem) -> Void)? = nil,
+        onSelectSeeAll: ((SeeAllAppsRoute) -> Void)? = nil
     ) {
         self._searchText = State(initialValue: initialSearchText)
         self.onAccountTap = onAccountTap
+        self.onSelectApp = onSelectApp
+        self.onSelectSeeAll = onSelectSeeAll
     }
 
     private struct BrowseCategoryTile: Identifiable {
         let id = UUID()
         let title: String
-        let iconSymbol: String
-        let theme: AppColorTheme
+        let artwork: ExploreCategoryArtwork
+        let colors: [Color]
         let apps: [AppItem]
+        let showRank: Bool
+    }
+
+    private var allAvailableApps: [AppItem] {
+        let live = (dataStore?.topFreeApps ?? [])
+            + (dataStore?.topFreeGames ?? [])
+            + (dataStore?.topPaidApps ?? [])
+            + (dataStore?.topPaidGames ?? [])
+        return live.isEmpty ? MockData.allApps : live
+    }
+
+    private func appsMatching(keywords: [String], fallback: [AppItem]) -> [AppItem] {
+        let matched = allAvailableApps.filter { app in
+            keywords.contains { keyword in
+                app.category.localizedCaseInsensitiveContains(keyword) ||
+                app.subtitle.localizedCaseInsensitiveContains(keyword) ||
+                app.name.localizedCaseInsensitiveContains(keyword)
+            }
+        }
+        return matched.count >= 3 ? matched : fallback
     }
 
     private var browseCategoryTiles: [BrowseCategoryTile] {
-        [
-            BrowseCategoryTile(title: "Games", iconSymbol: "gamecontroller.fill", theme: .indigo, apps: MockData.topGames),
-            BrowseCategoryTile(title: "Apps", iconSymbol: "square.stack.3d.up.fill", theme: .ocean, apps: MockData.topFreeApps),
-            BrowseCategoryTile(title: "Arcade", iconSymbol: "sparkles", theme: .crimson, apps: MockData.arcadeGames),
-            BrowseCategoryTile(title: "Photo & Video", iconSymbol: "camera.fill", theme: .teal, apps: MockData.apps(for: MockData.appCategories[0])),
-            BrowseCategoryTile(title: "Productivity", iconSymbol: "checkmark.circle.fill", theme: .emerald, apps: MockData.apps(for: MockData.appCategories[1])),
-            BrowseCategoryTile(title: "Music", iconSymbol: "music.note", theme: .sunset, apps: MockData.apps(for: MockData.appCategories[4])),
-            BrowseCategoryTile(title: "Finance", iconSymbol: "chart.pie.fill", theme: .forest, apps: MockData.apps(for: MockData.appCategories[2])),
-            BrowseCategoryTile(title: "Education", iconSymbol: "graduationcap.fill", theme: .violet, apps: MockData.apps(for: MockData.appCategories[7]))
+        let freeApps = dataStore?.topFreeApps ?? MockData.topFreeApps
+        let freeGames = dataStore?.topFreeGames ?? MockData.topGames
+        let paidApps = dataStore?.topPaidApps ?? MockData.topPaidApps
+        let paidGames = dataStore?.topPaidGames ?? MockData.arcadeGames
+
+        return [
+            BrowseCategoryTile(
+                title: "Top Ứng Dụng Được Tải",
+                artwork: .topFreeApps,
+                colors: [Color(red: 0.62, green: 0.78, blue: 0.99), Color(red: 0.43, green: 0.65, blue: 0.97)],
+                apps: freeApps,
+                showRank: true
+            ),
+            BrowseCategoryTile(
+                title: "Top Trò Chơi Được Tải Về",
+                artwork: .topFreeGames,
+                colors: [Color(red: 1.0, green: 0.74, blue: 0.46), Color(red: 0.98, green: 0.56, blue: 0.26)],
+                apps: freeGames,
+                showRank: true
+            ),
+            BrowseCategoryTile(
+                title: "Ứng Dụng Bán Chạy Nhất",
+                artwork: .topPaidApps,
+                colors: [Color(red: 0.53, green: 0.88, blue: 0.54), Color(red: 0.30, green: 0.78, blue: 0.34)],
+                apps: paidApps,
+                showRank: true
+            ),
+            BrowseCategoryTile(
+                title: "Trò Chơi Bán Chạy Nhất",
+                artwork: .topPaidGames,
+                colors: [Color(red: 0.73, green: 0.60, blue: 1.0), Color(red: 0.57, green: 0.42, blue: 0.98)],
+                apps: paidGames,
+                showRank: true
+            ),
+            BrowseCategoryTile(
+                title: "Hiệu Suất",
+                artwork: .productivity,
+                colors: [Color(red: 0.64, green: 0.80, blue: 1.0), Color(red: 0.44, green: 0.66, blue: 0.98)],
+                apps: appsMatching(keywords: ["Productivity", "Hiệu suất", "AI", "Utilities"], fallback: freeApps),
+                showRank: false
+            ),
+            BrowseCategoryTile(
+                title: "Ảnh & Video",
+                artwork: .photoVideo,
+                colors: [Color(red: 0.99, green: 0.84, blue: 0.45), Color(red: 0.93, green: 0.69, blue: 0.24)],
+                apps: appsMatching(keywords: ["Photo", "Video", "Ảnh", "Camera"], fallback: freeApps),
+                showRank: false
+            ),
+            BrowseCategoryTile(
+                title: "Mạng Xã Hội",
+                artwork: .socialNetworking,
+                colors: [Color(red: 0.74, green: 0.61, blue: 1.0), Color(red: 0.58, green: 0.43, blue: 0.98)],
+                apps: appsMatching(keywords: ["Social", "Mạng xã hội", "Chat"], fallback: freeApps),
+                showRank: false
+            ),
+            BrowseCategoryTile(
+                title: "Tiện Ích",
+                artwork: .utilities,
+                colors: [Color(red: 1.0, green: 0.72, blue: 0.42), Color(red: 0.98, green: 0.54, blue: 0.22)],
+                apps: appsMatching(keywords: ["Utilities", "Tiện ích", "Tool"], fallback: freeApps),
+                showRank: false
+            ),
+            BrowseCategoryTile(
+                title: "Tài Chính",
+                artwork: .finance,
+                colors: [Color(red: 0.52, green: 0.88, blue: 0.53), Color(red: 0.28, green: 0.78, blue: 0.34)],
+                apps: appsMatching(keywords: ["Finance", "Tài chính", "Bank", "Pay"], fallback: freeApps),
+                showRank: false
+            ),
+            BrowseCategoryTile(
+                title: "Lối Sống",
+                artwork: .lifestyle,
+                colors: [Color(red: 1.0, green: 0.58, blue: 0.50), Color(red: 0.99, green: 0.44, blue: 0.38)],
+                apps: appsMatching(keywords: ["Lifestyle", "Lối sống", "Shopping", "Health"], fallback: freeApps),
+                showRank: false
+            ),
+            BrowseCategoryTile(
+                title: "Trò Chơi Hành Động",
+                artwork: .actionGames,
+                colors: [Color(red: 1.0, green: 0.71, blue: 0.42), Color(red: 0.98, green: 0.54, blue: 0.22)],
+                apps: appsMatching(keywords: ["Action", "Hành động", "Shooter", "Free Fire"], fallback: freeGames),
+                showRank: false
+            ),
+            BrowseCategoryTile(
+                title: "Trò Chơi Đố Vui",
+                artwork: .triviaGames,
+                colors: [Color(red: 0.99, green: 0.84, blue: 0.44), Color(red: 0.92, green: 0.69, blue: 0.22)],
+                apps: appsMatching(keywords: ["Trivia", "Đố vui", "Quiz", "Board"], fallback: freeGames),
+                showRank: false
+            ),
+            BrowseCategoryTile(
+                title: "Ẩm Thực",
+                artwork: .foodDrink,
+                colors: [Color(red: 0.52, green: 0.91, blue: 0.74), Color(red: 0.30, green: 0.80, blue: 0.60)],
+                apps: appsMatching(keywords: ["Food", "Drink", "Ẩm thực"], fallback: freeApps),
+                showRank: false
+            ),
+            BrowseCategoryTile(
+                title: "Tin Tức",
+                artwork: .news,
+                colors: [Color(red: 1.0, green: 0.72, blue: 0.43), Color(red: 0.98, green: 0.55, blue: 0.22)],
+                apps: appsMatching(keywords: ["News", "Tin tức", "Books"], fallback: freeApps),
+                showRank: false
+            ),
+            BrowseCategoryTile(
+                title: "Trò Chơi Giải Đố",
+                artwork: .puzzleGames,
+                colors: [Color(red: 0.48, green: 0.86, blue: 0.99), Color(red: 0.26, green: 0.74, blue: 0.95)],
+                apps: appsMatching(keywords: ["Puzzle", "Giải đố", "Block"], fallback: freeGames),
+                showRank: false
+            ),
+            BrowseCategoryTile(
+                title: "Trò Chơi Nhập Vai",
+                artwork: .rpgGames,
+                colors: [Color(red: 0.98, green: 0.84, blue: 0.44), Color(red: 0.91, green: 0.69, blue: 0.22)],
+                apps: appsMatching(keywords: ["Role", "RPG", "Nhập vai", "Adventure"], fallback: freeGames),
+                showRank: false
+            ),
+            BrowseCategoryTile(
+                title: "Ứng Dụng Giáo Dục",
+                artwork: .education,
+                colors: [Color(red: 1.0, green: 0.71, blue: 0.42), Color(red: 0.98, green: 0.54, blue: 0.22)],
+                apps: appsMatching(keywords: ["Education", "Giáo dục", "Learn"], fallback: freeApps),
+                showRank: false
+            ),
+            BrowseCategoryTile(
+                title: "Đố Chữ",
+                artwork: .wordGames,
+                colors: [Color(red: 1.0, green: 0.58, blue: 0.50), Color(red: 0.99, green: 0.44, blue: 0.38)],
+                apps: appsMatching(keywords: ["Word", "Đố chữ", "Trivia"], fallback: freeGames),
+                showRank: false
+            ),
+            BrowseCategoryTile(
+                title: "Trò Chơi Phổ Thông",
+                artwork: .casualGames,
+                colors: [Color(red: 0.48, green: 0.86, blue: 0.99), Color(red: 0.26, green: 0.74, blue: 0.95)],
+                apps: appsMatching(keywords: ["Casual", "Phổ thông", "Arcade", "Family"], fallback: freeGames),
+                showRank: false
+            ),
+            BrowseCategoryTile(
+                title: "Kinh Doanh",
+                artwork: .business,
+                colors: [Color(red: 0.62, green: 0.78, blue: 0.99), Color(red: 0.43, green: 0.65, blue: 0.97)],
+                apps: appsMatching(keywords: ["Business", "Kinh doanh", "Productivity"], fallback: freeApps),
+                showRank: false
+            )
         ]
     }
 
@@ -80,169 +249,174 @@ struct SearchView: View {
     }
 
     private var suggestedApps: [AppItem] {
-        Array(MockData.allApps.prefix(5))
+        let apps = dataStore?.topFreeApps ?? MockData.topFreeApps
+        let games = dataStore?.topFreeGames ?? MockData.topGames
+        var combined: [AppItem] = []
+        let maxPairs = max(apps.count, games.count)
+        for index in 0..<min(maxPairs, 6) {
+            if index < apps.count { combined.append(apps[index]) }
+            if index < games.count { combined.append(games[index]) }
+        }
+        return Array(combined.prefix(12))
+    }
+
+    private var displayedSearchResults: [AppItem] {
+        guard !trimmedQuery.isEmpty else { return [] }
+        if completedQuery == trimmedQuery {
+            return liveSearchResults
+        }
+        return filteredApps
+    }
+
+    private var canLoadMoreSearchResults: Bool {
+        dataStore != nil &&
+        completedQuery == trimmedQuery &&
+        displayedSearchResults.count >= currentSearchLimit &&
+        currentSearchLimit < 60
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: AppStoreSpacing.lg) {
-            searchBar
-
+        Group {
             if trimmedQuery.isEmpty {
-                discoverContent
-            } else if filteredApps.isEmpty {
+                ScrollView {
+                    discoverContent
+                        .padding(.top, AppStoreSpacing.xs)
+                        .padding(.bottom, AppStoreSpacing.xxl)
+                }
+                .scrollEdgeEffectStyle(.soft, for: .all)
+            } else if isSearching && completedQuery != trimmedQuery {
+                ProgressView("Đang tìm kiếm...")
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if displayedSearchResults.isEmpty {
                 ContentUnavailableView.search(text: searchText)
-                    .frame(maxWidth: .infinity)
-                    .padding(.top, AppStoreSpacing.xxl)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                searchResultsContent
+                ScrollView {
+                    searchResultsContent
+                        .padding(.vertical, AppStoreSpacing.md)
+                }
+                .scrollEdgeEffectStyle(.soft, for: .all)
             }
         }
-        .padding(.top, AppStoreSpacing.xs)
-        .padding(.bottom, AppStoreSpacing.xxl)
-        .appStoreScrollHeader(
-            title: "Search",
-            onTapAvatar: onAccountTap
+        .background(AppStoreColors.background)
+        .navigationTitle("Tìm kiếm")
+        .navigationBarTitleDisplayMode(.large)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                ProfileAvatarButton(onTap: onAccountTap)
+            }
+        }
+        .searchable(
+            text: $searchText,
+            placement: .automatic,
+            prompt: "Trò chơi, ứng dụng, câu chuyện, v.v."
         )
-    }
-
-    // MARK: - Search Field
-
-    private var searchBar: some View {
-        HStack(spacing: AppStoreSpacing.xs) {
-            HStack(spacing: AppStoreSpacing.xs) {
-                Image(systemName: "magnifyingglass")
-                    .font(.system(size: 16, weight: .medium))
-                    .foregroundStyle(AppStoreColors.secondaryText)
-
-                TextField("Games, Apps, Stories, and More", text: $searchText)
-                    .focused($isSearchFieldFocused)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .submitLabel(.search)
-
-                if !searchText.isEmpty {
-                    Button {
-                        searchText = ""
-                    } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .font(.system(size: 16))
-                            .foregroundStyle(AppStoreColors.secondaryText)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Clear search")
-                }
-            }
-            .padding(.horizontal, AppStoreSpacing.sm)
-            .frame(height: 38)
-            .background(AppStoreColors.pillBackground)
-            .squircle(10)
-
-            if isSearchFieldFocused || !searchText.isEmpty {
-                Button("Cancel") {
-                    withAnimation(.snappy(duration: 0.22)) {
-                        searchText = ""
-                        isSearchFieldFocused = false
-                    }
-                }
-                .font(.system(size: 16))
-                .foregroundStyle(AppStoreColors.accent)
-                .transition(.move(edge: .trailing).combined(with: .opacity))
+        .onChange(of: trimmedQuery) { _, newValue in
+            currentSearchLimit = 20
+            if newValue.isEmpty {
+                liveSearchResults = []
+                completedQuery = ""
+                isSearching = false
+                isLoadingMoreResults = false
             }
         }
-        .animation(.snappy(duration: 0.22), value: isSearchFieldFocused || !searchText.isEmpty)
-        .appStoreHorizontalPadding()
+        .task(id: trimmedQuery) {
+            let query = trimmedQuery
+            guard !query.isEmpty else {
+                liveSearchResults = []
+                completedQuery = ""
+                isSearching = false
+                return
+            }
+
+            isSearching = true
+            do {
+                try await Task.sleep(nanoseconds: 400_000_000) // 400ms debounce
+            } catch {
+                return
+            }
+            guard !Task.isCancelled else { return }
+
+            if let dataStore {
+                let results = await dataStore.searchApps(query: query, limit: currentSearchLimit)
+                guard !Task.isCancelled, trimmedQuery == query else { return }
+                liveSearchResults = results
+                completedQuery = query
+            } else {
+                liveSearchResults = filteredApps
+                completedQuery = query
+            }
+            isSearching = false
+        }
     }
 
-    // MARK: - Discover State (3 Vertical Sections)
+    // MARK: - Discover State (Suggested 3-Row Shelf + Explore 2-Column Category Grid)
 
     private var discoverContent: some View {
         LazyVStack(alignment: .leading, spacing: AppStoreSpacing.xl) {
-            // 1. Discover Trending Terms (2 columns)
-            VStack(alignment: .leading, spacing: AppStoreSpacing.sm) {
-                SectionHeaderView(
-                    title: "Discover",
-                    actionTitle: nil,
-                    showTopDivider: false
-                )
-
-                LazyVGrid(
-                    columns: [
-                        GridItem(.flexible(), spacing: AppStoreSpacing.md),
-                        GridItem(.flexible(), spacing: AppStoreSpacing.md)
-                    ],
-                    spacing: 0
-                ) {
-                    ForEach(MockData.trendingSearchTerms, id: \.self) { term in
-                        Button {
-                            searchText = term
-                        } label: {
-                            VStack(spacing: 0) {
-                                HStack(spacing: AppStoreSpacing.xs) {
-                                    Image(systemName: "magnifyingglass")
-                                        .font(.system(size: 14, weight: .medium))
-                                        .foregroundStyle(AppStoreColors.accent)
-
-                                    Text(term)
-                                        .font(.system(size: 16, weight: .regular))
-                                        .foregroundStyle(AppStoreColors.accent)
-                                        .lineLimit(1)
-                                        .truncationMode(.tail)
-
-                                    Spacer(minLength: 0)
-                                }
-                                .padding(.vertical, AppStoreSpacing.sm)
-
-                                Divider()
-                            }
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-                .appStoreHorizontalPadding()
-            }
-
-            // 2. Suggested Apps (5 rows)
+            // 1. Suggested > (Horizontal 3-row snapping carousel matching native App Store Search)
             VStack(alignment: .leading, spacing: AppStoreSpacing.xs) {
-                SectionHeaderView(
-                    title: "Suggested",
-                    actionTitle: nil,
-                    showTopDivider: false
-                )
-
-                VStack(spacing: 0) {
-                    ForEach(Array(suggestedApps.enumerated()), id: \.element.id) { index, app in
-                        AppRowView(
-                            app: app,
-                            showDivider: index < suggestedApps.count - 1,
-                            showIAPCaption: true
+                Button {
+                    onSelectSeeAll?(
+                        SeeAllAppsRoute(
+                            title: "Được Đề Xuất",
+                            apps: suggestedApps,
+                            showRank: false
                         )
+                    )
+                } label: {
+                    HStack(spacing: 5) {
+                        Text("Được Đề Xuất")
+                            .font(.system(size: 22, weight: .bold))
+                            .foregroundStyle(AppStoreColors.primaryText)
+
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 16, weight: .bold))
+                            .foregroundStyle(AppStoreColors.secondaryText)
+
+                        Spacer()
                     }
+                    .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
                 .appStoreHorizontalPadding()
+
+                AppShelfColumnCarousel(
+                    apps: suggestedApps,
+                    showRank: false,
+                    rowsPerColumn: 3,
+                    onSelectApp: onSelectApp
+                )
             }
 
-            // 3. Browse Categories (2-column gradient cards)
+            // 2. Explore > (2-column vibrant category cards matching native App Store Search)
             VStack(alignment: .leading, spacing: AppStoreSpacing.sm) {
-                SectionHeaderView(
-                    title: "Browse Categories",
-                    actionTitle: nil,
-                    showTopDivider: true
-                )
+                HStack(spacing: 5) {
+                    Text("Khám Phá")
+                        .font(.system(size: 22, weight: .bold))
+                        .foregroundStyle(AppStoreColors.primaryText)
+
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 16, weight: .bold))
+                        .foregroundStyle(AppStoreColors.secondaryText)
+
+                    Spacer()
+                }
+                .appStoreHorizontalPadding()
 
                 LazyVGrid(
                     columns: [
-                        GridItem(.flexible(), spacing: AppStoreSpacing.sm),
-                        GridItem(.flexible(), spacing: AppStoreSpacing.sm)
+                        GridItem(.flexible(), spacing: 10),
+                        GridItem(.flexible(), spacing: 10)
                     ],
-                    spacing: AppStoreSpacing.sm
+                    spacing: 10
                 ) {
                     ForEach(browseCategoryTiles) { tile in
                         NavigationLink(
                             value: SeeAllAppsRoute(
                                 title: tile.title,
                                 apps: tile.apps,
-                                showRank: false
+                                showRank: tile.showRank
                             )
                         ) {
                             browseCategoryCard(tile)
@@ -256,56 +430,103 @@ struct SearchView: View {
     }
 
     private func browseCategoryCard(_ tile: BrowseCategoryTile) -> some View {
-        ZStack(alignment: .topLeading) {
-            tile.theme.gradient
-
-            // Decorative oversized symbol at bottom-right
-            Image(systemName: tile.iconSymbol)
-                .font(.system(size: 46, weight: .semibold))
-                .symbolRenderingMode(.hierarchical)
-                .foregroundStyle(.white.opacity(0.28))
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
-                .padding(.trailing, AppStoreSpacing.sm)
-                .padding(.bottom, AppStoreSpacing.xs)
-
+        ZStack(alignment: .bottomLeading) {
             LinearGradient(
-                colors: [.black.opacity(0.2), .clear],
+                colors: tile.colors,
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
             )
 
+            // Subtle glossy highlight on upper edge
+            LinearGradient(
+                colors: [.white.opacity(0.16), .clear, .black.opacity(0.14)],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+
+            // 3D-styled colorful illustration anchored in top-right matching App Store Explore cards
+            ExploreCategoryArtworkView(artwork: tile.artwork)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                .padding(.top, 8)
+                .padding(.trailing, 8)
+
+            // Bold white category title anchored at bottom-leading
             Text(tile.title)
                 .font(.system(size: 16, weight: .bold))
                 .foregroundStyle(.white)
                 .multilineTextAlignment(.leading)
                 .lineLimit(2)
-                .padding(AppStoreSpacing.sm)
+                .shadow(color: .black.opacity(0.18), radius: 2, x: 0, y: 1)
+                .padding(.horizontal, 12)
+                .padding(.bottom, 12)
+                .padding(.trailing, 24)
         }
         .frame(maxWidth: .infinity)
-        .frame(height: 92)
-        .hairlineSquircle(12)
+        .frame(height: 112)
+        .hairlineSquircle(14)
     }
 
-    // MARK: - Search Results State
+    // MARK: - Search Results State + Load More Results
 
     private var searchResultsContent: some View {
         LazyVStack(alignment: .leading, spacing: AppStoreSpacing.lg) {
-            ForEach(Array(filteredApps.enumerated()), id: \.element.id) { index, app in
+            ForEach(Array(displayedSearchResults.enumerated()), id: \.element.id) { index, app in
                 VStack(alignment: .leading, spacing: AppStoreSpacing.sm) {
                     SearchResultItemView(app: app)
 
-                    if index < filteredApps.count - 1 {
+                    if index < displayedSearchResults.count - 1 {
                         Divider()
                             .padding(.top, AppStoreSpacing.xs)
                     }
                 }
             }
+
+            if canLoadMoreSearchResults {
+                Button {
+                    Task {
+                        await loadMoreSearchResults()
+                    }
+                } label: {
+                    HStack(spacing: AppStoreSpacing.xs) {
+                        if isLoadingMoreResults {
+                            ProgressView()
+                                .controlSize(.small)
+                        }
+                        Text(isLoadingMoreResults ? "Đang tải thêm..." : "Tải thêm kết quả")
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(AppStoreColors.accent)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 44)
+                    .background(AppStoreColors.pillBackground)
+                    .squircle(12)
+                }
+                .buttonStyle(.plain)
+                .disabled(isLoadingMoreResults)
+                .padding(.top, AppStoreSpacing.xs)
+            }
         }
         .appStoreHorizontalPadding()
     }
+
+    private func loadMoreSearchResults() async {
+        guard !isLoadingMoreResults, let dataStore else { return }
+        let query = trimmedQuery
+        guard !query.isEmpty else { return }
+
+        isLoadingMoreResults = true
+        let nextLimit = min(currentSearchLimit + 20, 60)
+        let results = await dataStore.searchApps(query: query, limit: nextLimit)
+        if trimmedQuery == query {
+            currentSearchLimit = nextLimit
+            liveSearchResults = results
+            completedQuery = query
+        }
+        isLoadingMoreResults = false
+    }
 }
 
-// MARK: - Search Result Card with 3 Mini Screenshots
+// MARK: - Search Result Card with 3 Real Screenshots
 
 private struct SearchResultItemView: View {
     let app: AppItem
@@ -342,8 +563,24 @@ private struct SearchResultItemView: View {
                     .foregroundStyle(AppStoreColors.secondaryText)
 
                     HStack(spacing: AppStoreSpacing.xs) {
-                        ForEach(Array(app.screenshots.prefix(3))) { screenshot in
-                            MiniScreenshotPreviewCard(screenshot: screenshot)
+                        if !app.screenshotURLs.isEmpty {
+                            ForEach(Array(app.screenshotURLs.prefix(3).enumerated()), id: \.offset) { _, url in
+                                CachedAsyncImage(
+                                    url: url,
+                                    contentMode: .fill,
+                                    targetSize: CGSize(width: 120, height: 184)
+                                ) {
+                                    Color(uiColor: .tertiarySystemFill)
+                                }
+                                .frame(maxWidth: .infinity)
+                                .frame(height: 176)
+                                .clipped()
+                                .hairlineSquircle(10, borderColor: Color.primary.opacity(0.1), lineWidth: 0.5)
+                            }
+                        } else {
+                            ForEach(Array(app.screenshots.prefix(3))) { screenshot in
+                                MiniScreenshotPreviewCard(screenshot: screenshot)
+                            }
                         }
                     }
                 }
@@ -358,6 +595,22 @@ private struct MiniScreenshotPreviewCard: View {
     let screenshot: ScreenshotMock
 
     var body: some View {
+        Group {
+            if let imageURL = screenshot.imageURL {
+                CachedAsyncImage(url: imageURL, contentMode: .fill) {
+                    fallbackTile
+                }
+            } else {
+                fallbackTile
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .frame(height: 176)
+        .clipped()
+        .hairlineSquircle(10, borderColor: Color.primary.opacity(0.1), lineWidth: 0.5)
+    }
+
+    private var fallbackTile: some View {
         ZStack {
             screenshot.theme.gradient
 
@@ -375,9 +628,6 @@ private struct MiniScreenshotPreviewCard: View {
                     .padding(.horizontal, AppStoreSpacing.xs)
             }
         }
-        .frame(maxWidth: .infinity)
-        .frame(height: 176)
-        .hairlineSquircle(10)
     }
 }
 
@@ -394,6 +644,7 @@ private struct MiniScreenshotPreviewCard: View {
             }
     }
     .environment(AppDownloadStore())
+    .environment(AppStoreDataStore())
     .preferredColorScheme(.light)
 }
 
@@ -408,6 +659,7 @@ private struct MiniScreenshotPreviewCard: View {
             }
     }
     .environment(AppDownloadStore())
+    .environment(AppStoreDataStore())
     .preferredColorScheme(.dark)
 }
 
@@ -419,5 +671,6 @@ private struct MiniScreenshotPreviewCard: View {
             }
     }
     .environment(AppDownloadStore())
+    .environment(AppStoreDataStore())
     .preferredColorScheme(.light)
 }

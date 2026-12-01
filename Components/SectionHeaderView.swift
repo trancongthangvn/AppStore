@@ -12,7 +12,7 @@ struct SectionHeaderView: View {
     init(
         title: String,
         subtitle: String? = nil,
-        actionTitle: String? = "See All",
+        actionTitle: String? = "Xem tất cả",
         showTopDivider: Bool = true,
         onAction: (() -> Void)? = nil
     ) {
@@ -29,32 +29,45 @@ struct SectionHeaderView: View {
                 Divider()
             }
 
-            HStack(alignment: .firstTextBaseline, spacing: AppStoreSpacing.sm) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title)
-                        .appStoreTypography(.sectionTitle)
-                        .foregroundStyle(AppStoreColors.primaryText)
-
-                    if let subtitle, !subtitle.isEmpty {
-                        Text(subtitle)
-                            .appStoreTypography(.appSubtitle)
-                            .foregroundStyle(AppStoreColors.secondaryText)
-                    }
+            if let onAction, let actionTitle, !actionTitle.isEmpty {
+                Button(action: onAction) {
+                    headerRow(showChevron: true)
                 }
-
-                Spacer(minLength: AppStoreSpacing.xs)
-
-                if let onAction, let actionTitle, !actionTitle.isEmpty {
-                    Button(action: onAction) {
-                        Text(actionTitle)
-                            .font(.system(size: 16, weight: .regular))
-                            .foregroundStyle(AppStoreColors.accent)
-                    }
-                    .buttonStyle(.plain)
-                }
+                .buttonStyle(.plain)
+            } else {
+                headerRow(showChevron: false)
             }
         }
-        .appStoreHorizontalPadding()
+        .padding(.horizontal, 16)
+    }
+
+    private func headerRow(showChevron: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 5) {
+                Text(title)
+                    .appStoreTypography(.sectionTitle)
+                    .foregroundStyle(AppStoreColors.primaryText)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+
+                if showChevron {
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 16, weight: .bold))
+                        .foregroundStyle(AppStoreColors.secondaryText)
+                }
+
+                Spacer(minLength: 0)
+            }
+
+            if let subtitle, !subtitle.isEmpty {
+                Text(subtitle)
+                    .appStoreTypography(.appSubtitle)
+                    .foregroundStyle(AppStoreColors.secondaryText)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+            }
+        }
+        .contentShape(Rectangle())
     }
 }
 

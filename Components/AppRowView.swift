@@ -17,7 +17,7 @@ struct AppRowView: View {
         app: AppItem,
         rank: Int? = nil,
         iconSize: AppIconView.Size = .medium,
-        titleLineLimit: Int = 1,
+        titleLineLimit: Int = 2,
         showDivider: Bool = true,
         showIAPCaption: Bool = true,
         buttonStyle: GetButtonStyle = .tinted,
@@ -33,8 +33,10 @@ struct AppRowView: View {
         self.onSelect = onSelect
     }
 
+    /// Exact Apple HIG divider inset: `62 + 12 = 74pt` without rank, `74 + 28 = 102pt` with rank.
     private var dividerLeadingInset: CGFloat {
-        iconSize.rawValue + AppStoreSpacing.sm
+        let base = iconSize.rawValue + AppStoreSpacing.sm
+        return rank != nil ? base + 28 : base
     }
 
     private var primaryTextColor: Color {
@@ -67,11 +69,14 @@ struct AppRowView: View {
                 )
                 .layoutPriority(1)
             }
-            .padding(.vertical, AppStoreSpacing.xs)
+            .padding(.vertical, 7)
+            .frame(height: iconSize == .medium ? 76 : nil)
+            .appStoreContextMenu(app: app, onOpenDetail: onSelect)
 
             if showDivider {
-                Divider()
-                    .overlay(buttonStyle == .onDark ? Color.white.opacity(0.18) : Color.clear)
+                Rectangle()
+                    .fill(buttonStyle == .onDark ? Color.white.opacity(0.18) : AppStoreColors.separator)
+                    .frame(height: 0.5)
                     .padding(.leading, dividerLeadingInset)
             }
         }
@@ -81,16 +86,16 @@ struct AppRowView: View {
         HStack(alignment: .center, spacing: AppStoreSpacing.sm) {
             AppIconView(app: app, size: iconSize)
 
-            HStack(alignment: .firstTextBaseline, spacing: AppStoreSpacing.sm) {
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
                 if let rank {
                     Text("\(rank)")
                         .font(.system(size: 16, weight: .bold))
                         .monospacedDigit()
                         .foregroundStyle(primaryTextColor)
-                        .frame(minWidth: 22, alignment: .leading)
+                        .frame(width: 24, alignment: .leading)
                 }
 
-                VStack(alignment: .leading, spacing: 3) {
+                VStack(alignment: .leading, spacing: 2) {
                     Text(app.name)
                         .appStoreTypography(.appTitle)
                         .foregroundStyle(primaryTextColor)

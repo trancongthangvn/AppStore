@@ -3,7 +3,7 @@ import SwiftUI
 // MARK: - Scroll Tracking Preference Key
 
 private struct HeaderMaxYPreferenceKey: PreferenceKey {
-    static var defaultValue: CGFloat = .greatestFiniteMagnitude
+    static let defaultValue: CGFloat = .greatestFiniteMagnitude
 
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
         value = nextValue()
@@ -12,16 +12,48 @@ private struct HeaderMaxYPreferenceKey: PreferenceKey {
 
 // MARK: - App Detail View
 
-/// Complete iOS 17+ App Store product page featuring a sticky scrolling Navigation Bar,
-/// horizontal metrics strip, interactive preview screenshots, expandable description,
-/// ratings & reviews, What's New, and Information rows.
+/// Complete iOS 26 App Store product page featuring `GlassEffectContainer` sticky toolbar morphing,
+/// horizontal metrics strip, zoomable preview screenshots, expandable description, AI review summary,
+/// What's New, Accessibility Nutrition Labels, App Privacy cards, Information, and You Might Also Like.
 struct AppDetailView: View {
     let app: AppItem
 
+    @Environment(AppStoreDataStore.self) private var dataStore: AppStoreDataStore?
+
+    @Namespace private var toolbarGlassNamespace
     @State private var showStickyNavBar = false
     @State private var isDescriptionExpanded = false
 
     private let scrollCoordinateSpace = "AppDetailScrollSpace"
+
+    /// 6 to 9 related apps from `AppStoreDataStore` (prioritizing same category, then same section type)
+    /// excluding the current app so users can browse deeply across product pages.
+    private var recommendedApps: [AppItem] {
+        let pool: [AppItem] = {
+            guard let dataStore else { return MockData.allApps }
+            let combined = (app.sectionType == .game
+                ? dataStore.topFreeGames + dataStore.topPaidGames + dataStore.arcadeGames
+                : dataStore.topFreeApps + dataStore.topPaidApps)
+                + dataStore.topFreeApps
+                + dataStore.topFreeGames
+            return combined.isEmpty ? MockData.allApps : combined
+        }()
+
+        var seenIDs: Set<UUID> = [app.id]
+        var sameCategory: [AppItem] = []
+        var fallback: [AppItem] = []
+
+        for candidate in pool where !seenIDs.contains(candidate.id) {
+            seenIDs.insert(candidate.id)
+            if candidate.category.localizedCaseInsensitiveCompare(app.category) == .orderedSame {
+                sameCategory.append(candidate)
+            } else if candidate.sectionType == app.sectionType {
+                fallback.append(candidate)
+            }
+        }
+
+        return Array((sameCategory + fallback).prefix(9))
+    }
 
     var body: some View {
         ScrollView {
@@ -40,52 +72,107 @@ struct AppDetailView: View {
                 // 2. Metrics Strip
                 AppMetricsStripView(app: app)
 
-                // 3. Preview Screenshots
-                AppScreenshotsGalleryView(screenshots: app.screenshots)
+                // 3. Preview Screenshots (iPhone badge + Zoom + Pinch-to-Zoom)
+                AppScreenshotsGalleryView(
+                    screenshotURLs: app.screenshotURLs,
+                    screenshots: app.screenshots
+                )
 
                 // 4. Description & Developer Link
                 descriptionSection
 
-                // 5. Ratings & Reviews
+                // 5. Ratings & Reviews + Apple Intelligence Review Summary
                 AppRatingsReviewsSection(app: app)
 
                 // 6. What's New
                 whatsNewSection
 
-                // 7. Information List
+                // 7. Accessibility Nutrition Labels (iOS 26)
+                AppAccessibilitySection(app: app)
+
+                // 8. App Privacy Cards
+                AppPrivacySection(app: app)
+
+                // 9. Information List
                 informationSection
+
+                // 10. You Might Also Like (Deep NavigationStack browsing)
+                if !recommendedApps.isEmpty {
+                    youMightAlsoLikeSection
+                }
             }
             .padding(.top, AppStoreSpacing.xs)
             .padding(.bottom, AppStoreSpacing.xxl)
         }
         .coordinateSpace(name: scrollCoordinateSpace)
         .onPreferenceChange(HeaderMaxYPreferenceKey.self) { maxY in
-            let shouldShow = maxY < 24
-            if shouldShow != showStickyNavBar {
-                withAnimation(.easeInOut(duration: 0.22)) {
+            let shouldShow = maxY < 20
+            guard shouldShow != showStickyNavBar else { return }
+            Task { @MainActor in
+                withAnimation(.spring(duration: 0.34, bounce: 0.16)) {
                     showStickyNavBar = shouldShow
                 }
             }
         }
         .background(AppStoreColors.background)
+        .scrollEdgeEffectStyle(.soft, for: .all)
+        .toolbarVisibility(.visible, for: .navigationBar)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .principal) {
-                AppIconView(app: app, size: 28)
-                    .opacity(showStickyNavBar ? 1 : 0)
-                    .scaleEffect(showStickyNavBar ? 1 : 0.85)
+                GlassEffectContainer(spacing: 6) {
+                    if showStickyNavBar {
+                        AppIconView(app: app, size: 28)
+                            .glassEffectID("stickyIcon", in: toolbarGlassNamespace)
+                            .transition(.scale(scale: 0.72).combined(with: .opacity))
+                    }
+                }
             }
 
             ToolbarItem(placement: .topBarTrailing) {
-                GetButton(
-                    app: app,
-                    style: .prominent,
-                    showIAPCaption: false
-                )
-                .scaleEffect(showStickyNavBar ? 0.92 : 0.8)
-                .opacity(showStickyNavBar ? 1 : 0)
-                .allowsHitTesting(showStickyNavBar)
+                GlassEffectContainer(spacing: 8) {
+                    HStack(spacing: 8) {
+                        if showStickyNavBar {
+                            GetButton(
+                                app: app,
+                                style: .prominent,
+                                showIAPCaption: false
+                            )
+                            .scaleEffect(0.92)
+                            .glassEffectID("stickyGet", in: toolbarGlassNamespace)
+                            .transition(.scale(scale: 0.78).combined(with: .opacity))
+                        }
+
+                        toolbarShareButton
+                            .glassEffectID("stickyShare", in: toolbarGlassNamespace)
+                    }
+                }
             }
+        }
+    }
+
+    // MARK: - Toolbar Share Button
+
+    @ViewBuilder
+    private var toolbarShareButton: some View {
+        if let storeURL = app.storeURL {
+            ShareLink(
+                item: storeURL,
+                subject: Text(app.name),
+                message: Text("Check out \(app.name) by \(app.developer) on the App Store!")
+            ) {
+                Image(systemName: "square.and.arrow.up")
+                    .font(.system(size: 16, weight: .semibold))
+            }
+            .accessibilityLabel("Share \(app.name)")
+        } else {
+            ShareLink(
+                item: "Check out \(app.name) by \(app.developer) on the App Store!"
+            ) {
+                Image(systemName: "square.and.arrow.up")
+                    .font(.system(size: 16, weight: .semibold))
+            }
+            .accessibilityLabel("Share \(app.name)")
         }
     }
 
@@ -117,15 +204,29 @@ struct AppDetailView: View {
 
                     Spacer()
 
-                    ShareLink(
-                        item: "Check out \(app.name) by \(app.developer) on the App Store!"
-                    ) {
-                        Image(systemName: "square.and.arrow.up")
-                            .font(.system(size: 19, weight: .medium))
-                            .foregroundStyle(AppStoreColors.accent)
-                            .frame(width: 34, height: 30)
+                    if let storeURL = app.storeURL {
+                        ShareLink(
+                            item: storeURL,
+                            subject: Text(app.name),
+                            message: Text("Check out \(app.name) by \(app.developer) on the App Store!")
+                        ) {
+                            Image(systemName: "square.and.arrow.up")
+                                .font(.system(size: 19, weight: .medium))
+                                .foregroundStyle(AppStoreColors.accent)
+                                .frame(width: 34, height: 30)
+                        }
+                        .accessibilityLabel("Share \(app.name)")
+                    } else {
+                        ShareLink(
+                            item: "Check out \(app.name) by \(app.developer) on the App Store!"
+                        ) {
+                            Image(systemName: "square.and.arrow.up")
+                                .font(.system(size: 19, weight: .medium))
+                                .foregroundStyle(AppStoreColors.accent)
+                                .frame(width: 34, height: 30)
+                        }
+                        .accessibilityLabel("Share \(app.name)")
                     }
-                    .accessibilityLabel("Share \(app.name)")
                 }
             }
             .frame(maxWidth: .infinity, minHeight: AppIconView.Size.large.rawValue, alignment: .topLeading)
@@ -153,7 +254,7 @@ struct AppDetailView: View {
                             isDescriptionExpanded = true
                         }
                     } label: {
-                        Text("more")
+                        Text("thêm")
                             .font(.system(size: 15, weight: .regular))
                             .foregroundStyle(AppStoreColors.accent)
                             .padding(.leading, AppStoreSpacing.lg)
@@ -180,7 +281,7 @@ struct AppDetailView: View {
                         .font(.system(size: 15, weight: .regular))
                         .foregroundStyle(AppStoreColors.accent)
 
-                    Text("Developer")
+                    Text("Nhà phát triển")
                         .font(.system(size: 12))
                         .foregroundStyle(AppStoreColors.secondaryText)
                 }
@@ -202,18 +303,18 @@ struct AppDetailView: View {
         VStack(alignment: .leading, spacing: AppStoreSpacing.sm) {
             Divider()
 
-            Text("What's New")
+            Text("Có gì mới")
                 .appStoreTypography(.sectionTitle)
                 .foregroundStyle(AppStoreColors.primaryText)
 
             HStack {
-                Text("Version \(app.version)")
+                Text("Phiên bản \(app.version)")
                     .font(.system(size: 14))
                     .foregroundStyle(AppStoreColors.secondaryText)
 
                 Spacer()
 
-                Text("2d ago")
+                Text("2 ngày trước")
                     .font(.system(size: 14))
                     .foregroundStyle(AppStoreColors.secondaryText)
             }
@@ -226,23 +327,23 @@ struct AppDetailView: View {
         .appStoreHorizontalPadding()
     }
 
-    // MARK: - 7. Information List Section
+    // MARK: - 9. Information List Section
 
     private var informationSection: some View {
         let rows: [(label: String, value: String)] = [
-            ("Provider", app.developer),
-            ("Size", app.sizeText),
-            ("Category", app.category),
-            ("Compatibility", "Works on this iPhone"),
-            ("Languages", app.languageText),
-            ("Age Rating", app.ageRating),
-            ("In-App Purchases", app.hasInAppPurchases ? "Yes" : "No")
+            ("Nhà cung cấp", app.developer),
+            ("Kích cỡ", app.sizeText),
+            ("Danh mục", app.category),
+            ("Tương thích", "Hoạt động trên iPhone này"),
+            ("Ngôn ngữ", app.languageText),
+            ("Tuổi", app.ageRating),
+            ("Mua in-app", app.hasInAppPurchases ? "Có" : "Không")
         ]
 
         return VStack(alignment: .leading, spacing: AppStoreSpacing.sm) {
             Divider()
 
-            Text("Information")
+            Text("Thông tin")
                 .appStoreTypography(.sectionTitle)
                 .foregroundStyle(AppStoreColors.primaryText)
                 .padding(.bottom, AppStoreSpacing.xxs)
@@ -271,6 +372,24 @@ struct AppDetailView: View {
         }
         .appStoreHorizontalPadding()
     }
+
+    // MARK: - 10. You Might Also Like Section
+
+    private var youMightAlsoLikeSection: some View {
+        VStack(alignment: .leading, spacing: AppStoreSpacing.sm) {
+            SectionHeaderView(
+                title: "Có thể bạn cũng thích",
+                actionTitle: nil,
+                showTopDivider: true
+            )
+
+            AppShelfColumnCarousel(
+                apps: recommendedApps,
+                showRank: false,
+                rowsPerColumn: 3
+            )
+        }
+    }
 }
 
 // MARK: - Previews
@@ -278,15 +397,23 @@ struct AppDetailView: View {
 #Preview("Light Mode") {
     NavigationStack {
         AppDetailView(app: MockData.lumina)
+            .navigationDestination(for: AppItem.self) { nextApp in
+                AppDetailView(app: nextApp)
+            }
     }
     .environment(AppDownloadStore())
+    .environment(AppStoreDataStore())
     .preferredColorScheme(.light)
 }
 
 #Preview("Dark Mode") {
     NavigationStack {
         AppDetailView(app: MockData.proStudio)
+            .navigationDestination(for: AppItem.self) { nextApp in
+                AppDetailView(app: nextApp)
+            }
     }
     .environment(AppDownloadStore())
+    .environment(AppStoreDataStore())
     .preferredColorScheme(.dark)
 }

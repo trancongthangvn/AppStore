@@ -78,28 +78,38 @@ struct GetButton: View {
     }
 
     var body: some View {
-        VStack(spacing: 3) {
-            Button(action: handleTap) {
-                buttonContent
-                    .frame(minWidth: 74, minHeight: 30)
-                    .contentShape(Capsule())
-            }
-            .buttonStyle(GetButtonPressStyle())
-            .sensoryFeedback(.impact(weight: .light), trigger: startImpactTrigger)
-            .sensoryFeedback(.success, trigger: completionSuccessTrigger)
-            .accessibilityLabel(accessibilityLabel)
+        VStack(spacing: style == .onDark ? TodayPixelSpec.iapCaptionTopSpacing : 0) {
+            actionButton
+                .sensoryFeedback(.impact(weight: .light), trigger: startImpactTrigger)
+                .sensoryFeedback(.success, trigger: completionSuccessTrigger)
+                .accessibilityLabel(accessibilityLabel)
 
             if shouldShowIAPCaption {
-                Text("In-App\nPurchases")
-                    .font(.system(size: 8, weight: .regular))
+                Text(style == .onDark ? "Mua in-app" : "Mua\nin-app")
+                    .font(.system(size: style == .onDark ? TodayPixelSpec.iapCaptionFontSize : 8.5, weight: .regular))
                     .lineSpacing(0.5)
                     .multilineTextAlignment(.center)
                     .foregroundStyle(iapCaptionColor)
                     .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, style == .onDark ? 0 : 2)
                     .transition(.opacity.combined(with: .scale(scale: 0.9)))
             }
         }
         .fixedSize()
+    }
+
+    @ViewBuilder
+    private var actionButton: some View {
+        let minWidth: CGFloat = style == .onDark ? TodayPixelSpec.onDarkGetButtonMinWidth : 74
+        let maxWidth: CGFloat? = style == .onDark ? TodayPixelSpec.onDarkGetButtonMaxWidth : nil
+        let height: CGFloat = style == .onDark ? TodayPixelSpec.onDarkGetButtonHeight : 28
+
+        Button(action: handleTap) {
+            buttonContent
+                .frame(minWidth: minWidth, maxWidth: maxWidth, minHeight: height, maxHeight: height)
+                .contentShape(Capsule())
+        }
+        .buttonStyle(GetButtonPressStyle())
     }
 
     // MARK: - Subviews
@@ -108,13 +118,13 @@ struct GetButton: View {
     private var buttonContent: some View {
         switch actionState {
         case .get:
-            pillLabel("GET")
+            pillLabel("Nhận")
 
         case .price(let formattedPrice):
             pillLabel(formattedPrice)
 
         case .open:
-            pillLabel("OPEN")
+            pillLabel("Mở")
 
         case .cloud:
             cloudButton
@@ -124,32 +134,34 @@ struct GetButton: View {
         }
     }
 
+    @ViewBuilder
     private func pillLabel(_ title: String) -> some View {
-        Text(title)
-            .appStoreTypography(.getButtonText)
+        let minWidth: CGFloat = style == .onDark ? TodayPixelSpec.onDarkGetButtonMinWidth : 74
+        let maxWidth: CGFloat? = style == .onDark ? TodayPixelSpec.onDarkGetButtonMaxWidth : nil
+        let height: CGFloat = style == .onDark ? TodayPixelSpec.onDarkGetButtonHeight : 28
+        let fontSize: CGFloat = style == .onDark ? TodayPixelSpec.onDarkGetButtonFontSize : 15
+
+        let label = Text(title)
+            .font(.system(size: fontSize, weight: .bold))
             .foregroundStyle(pillForegroundColor)
             .lineLimit(1)
             .contentTransition(.interpolate)
             .padding(.horizontal, AppStoreSpacing.md)
-            .frame(minWidth: 74, minHeight: 30, maxHeight: 30)
-            .background {
-                pillBackground
-            }
-    }
+            .frame(minWidth: minWidth, maxWidth: maxWidth, minHeight: height, maxHeight: height)
 
-    @ViewBuilder
-    private var pillBackground: some View {
         switch style {
         case .tinted:
-            Capsule()
-                .fill(AppStoreColors.pillBackground)
+            label
+                .background(AppStoreColors.pillBackground, in: Capsule())
         case .prominent:
-            Capsule()
-                .fill(AppStoreColors.accent)
+            label
+                .background(AppStoreColors.accent, in: Capsule())
         case .onDark:
-            Capsule()
-                .fill(.ultraThinMaterial)
-                .environment(\.colorScheme, .dark)
+            label
+                .background(
+                    Color.white.opacity(TodayPixelSpec.onDarkGetButtonFillOpacity),
+                    in: Capsule()
+                )
         }
     }
 
@@ -160,12 +172,16 @@ struct GetButton: View {
             Image(systemName: "icloud.and.arrow.down")
                 .font(.system(size: 16, weight: .semibold))
                 .foregroundStyle(.white)
-                .frame(minWidth: 74, minHeight: 30, maxHeight: 30)
-                .background {
-                    Capsule()
-                        .fill(.ultraThinMaterial)
-                        .environment(\.colorScheme, .dark)
-                }
+                .frame(
+                    minWidth: TodayPixelSpec.onDarkGetButtonMinWidth,
+                    maxWidth: TodayPixelSpec.onDarkGetButtonMaxWidth,
+                    minHeight: TodayPixelSpec.onDarkGetButtonHeight,
+                    maxHeight: TodayPixelSpec.onDarkGetButtonHeight
+                )
+                .background(
+                    Color.white.opacity(TodayPixelSpec.onDarkGetButtonFillOpacity),
+                    in: Capsule()
+                )
         case .tinted, .prominent:
             Image(systemName: "icloud.and.arrow.down")
                 .font(.system(size: 20, weight: .medium))

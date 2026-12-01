@@ -40,19 +40,22 @@ struct ScreenshotMock: Identifiable, Hashable, Sendable {
     let subtitle: String
     let theme: AppColorTheme
     let sfSymbol: String
+    let imageURL: URL?
 
     init(
         id: UUID = UUID(),
         title: String,
         subtitle: String,
         theme: AppColorTheme,
-        sfSymbol: String
+        sfSymbol: String,
+        imageURL: URL? = nil
     ) {
         self.id = id
         self.title = title
         self.subtitle = subtitle
         self.theme = theme
         self.sfSymbol = sfSymbol
+        self.imageURL = imageURL
     }
 }
 
@@ -61,6 +64,7 @@ struct ScreenshotMock: Identifiable, Hashable, Sendable {
 /// Core data model representing an app or game across Today, Games, Apps, Search, and App Detail.
 struct AppItem: Identifiable, Hashable, Sendable {
     let id: UUID
+    let trackId: Int?
     let name: String
     let subtitle: String
     let developer: String
@@ -68,6 +72,10 @@ struct AppItem: Identifiable, Hashable, Sendable {
     let category: String
     let iconSymbol: String
     let iconStyle: AppColorTheme
+    let iconURL: URL?
+    let screenshotURLs: [URL]
+    let storeURL: URL?
+    let priceValue: Double
     let defaultAction: AppActionState
     let hasInAppPurchases: Bool
     let isArcade: Bool
@@ -82,8 +90,12 @@ struct AppItem: Identifiable, Hashable, Sendable {
     let description: String
     let screenshots: [ScreenshotMock]
 
+    /// Alias preserving compatibility with existing views referencing `artworkURL`.
+    var artworkURL: URL? { iconURL }
+
     init(
         id: UUID = UUID(),
+        trackId: Int? = nil,
         name: String,
         subtitle: String,
         developer: String,
@@ -91,6 +103,11 @@ struct AppItem: Identifiable, Hashable, Sendable {
         category: String,
         iconSymbol: String,
         iconStyle: AppColorTheme,
+        iconURL: URL? = nil,
+        artworkURL: URL? = nil,
+        screenshotURLs: [URL] = [],
+        storeURL: URL? = nil,
+        priceValue: Double = 0,
         defaultAction: AppActionState = .get,
         hasInAppPurchases: Bool = false,
         isArcade: Bool = false,
@@ -106,6 +123,7 @@ struct AppItem: Identifiable, Hashable, Sendable {
         screenshots: [ScreenshotMock]
     ) {
         self.id = id
+        self.trackId = trackId
         self.name = name
         self.subtitle = subtitle
         self.developer = developer
@@ -113,6 +131,10 @@ struct AppItem: Identifiable, Hashable, Sendable {
         self.category = category
         self.iconSymbol = iconSymbol
         self.iconStyle = iconStyle
+        self.iconURL = iconURL ?? artworkURL
+        self.screenshotURLs = screenshotURLs
+        self.storeURL = storeURL
+        self.priceValue = priceValue
         self.defaultAction = defaultAction
         self.hasInAppPurchases = hasInAppPurchases
         self.isArcade = isArcade

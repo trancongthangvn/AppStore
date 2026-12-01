@@ -1,81 +1,118 @@
 import SwiftUI
 
-/// Full App Store Arcade tab featuring a sleek dark Apple Arcade hero banner,
-/// Arcade-specific category pills, featured Arcade banners, Top Arcade Games,
-/// New Releases, and the bottom App Store footer.
+/// Dynamic, infinitely scrollable Arcade tab pairing the Apple Arcade Hero Banner with
+/// `StoreSectionRenderer` and pre-fetching infinite pagination via `AppStoreDataStore`.
 struct ArcadeView: View {
     var onAccountTap: (() -> Void)? = nil
+    var onSelectApp: ((AppItem) -> Void)? = nil
     var onSelectSeeAll: ((SeeAllAppsRoute) -> Void)? = nil
 
+    @Environment(AppStoreDataStore.self) private var dataStore: AppStoreDataStore?
     @State private var isShowingTrialAlert = false
+    @State private var selectedEditorial: EditorialItem?
 
-    private var newReleases: [AppItem] {
-        Array(MockData.arcadeGames.reversed())
+    private var sections: [StoreSection] {
+        if let live = dataStore?.arcadeSections, !live.isEmpty {
+            return live
+        }
+        return [
+            StoreSection(kind: .categoryPills(MockData.arcadeCategories)),
+            StoreSection(kind: .featuredBanners(MockData.arcadeFeaturedBanners)),
+            StoreSection(kind: .rankedShelf(title: "Top Arcade Games", subtitle: "Play offline with zero ads", apps: MockData.arcadeGames)),
+            StoreSection(kind: .twoRowShelf(title: "New Releases", subtitle: "Fresh exclusives on Arcade", apps: Array(MockData.arcadeGames.reversed())))
+        ]
+    }
+
+    private var isInitialLoading: Bool {
+        dataStore?.isInitialLoading ?? false
+    }
+
+    private var isLoadingMore: Bool {
+        dataStore?.isLoadingMoreArcade ?? false
     }
 
     var body: some View {
-        LazyVStack(alignment: .leading, spacing: 28) {
-            // 1. Apple Arcade Hero Banner (20pt squircle, dark luxurious gradient)
-            arcadeHeroBanner
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 16) {
+                HStack(alignment: .center) {
+                    Text("Arcade")
+                        .font(.system(size: 34, weight: .bold))
+                        .foregroundStyle(AppStoreColors.primaryText)
 
-            // 2. Arcade Category Pills
-            CategoryPillsBar(categories: MockData.arcadeCategories)
+                    Spacer()
 
-            // 3. Featured Arcade Banners
-            FeaturedBannerCarousel(banners: MockData.arcadeFeaturedBanners)
+                    ProfileAvatarButton(onTap: onAccountTap)
+                }
+                .padding(.horizontal, 16)
+                .padding(.top, 4)
 
-            // 4. Top Arcade Games
-            VStack(alignment: .leading, spacing: AppStoreSpacing.sm) {
-                SectionHeaderView(
-                    title: "Top Arcade Games",
-                    subtitle: "Play offline with zero ads",
-                    onAction: {
-                        onSelectSeeAll?(
-                            SeeAllAppsRoute(
-                                title: "Top Arcade Games",
-                                apps: MockData.arcadeGames,
-                                showRank: true
-                            )
-                        )
+                // Hero Banner at top of Arcade tab
+                arcadeHeroBanner
+                    .scrollTransition(.interactive, axis: .vertical) { content, phase in
+                        content
+                            .scaleEffect(phase.isIdentity ? 1.0 : 0.98)
                     }
-                )
 
-                AppShelfColumnCarousel(
-                    apps: MockData.arcadeGames,
-                    showRank: true
-                )
-            }
-
-            // 5. New Releases
-            VStack(alignment: .leading, spacing: AppStoreSpacing.sm) {
-                SectionHeaderView(
-                    title: "New Releases",
-                    subtitle: "Fresh exclusives included with Arcade",
-                    onAction: {
-                        onSelectSeeAll?(
-                            SeeAllAppsRoute(
-                                title: "New Releases",
-                                apps: newReleases,
-                                showRank: false
+                ForEach(Array(sections.enumerated()), id: \.element.id) { index, section in
+                    StoreSectionRenderer(
+                        section: section,
+                        onSelectApp: { app in
+                            onSelectApp?(app)
+                        },
+                        onSelectEditorial: { editorial in
+                            selectedEditorial = editorial
+                        },
+                        onSeeAll: { title, apps in
+                            let showRank: Bool = {
+                                if case .rankedShelf = section.kind { return true }
+                                return false
+                            }()
+                            onSelectSeeAll?(SeeAllAppsRoute(title: title, apps: apps, showRank: showRank))
+                        },
+                        onSelectCategory: { category in
+                            onSelectSeeAll?(
+                                SeeAllAppsRoute(
+                                    title: category.name,
+                                    apps: MockData.apps(for: category),
+                                    showRank: false
+                                )
                             )
-                        )
+                        }
+                    )
+                    .onAppear {
+                        if index >= sections.count - 2 {
+                            Task {
+                                await dataStore?.loadMoreArcadeSections()
+                            }
+                        }
                     }
-                )
+                }
 
-                AppShelfColumnCarousel(
-                    apps: newReleases,
-                    showRank: false
-                )
+                if isLoadingMore {
+                    HStack {
+                        Spacer()
+                        ProgressView()
+                            .controlSize(.regular)
+                        Spacer()
+                    }
+                    .padding(.vertical, AppStoreSpacing.md)
+                }
             }
-
-            // 6. Footer (without Quick Links)
-            AppStoreFooterSection(showQuickLinks: false)
+            .appStoreShimmer(isLoading: isInitialLoading)
+            .padding(.top, AppStoreSpacing.xs)
+            .padding(.bottom, AppStoreSpacing.xl)
         }
-        .padding(.top, AppStoreSpacing.xs)
-        .appStoreScrollHeader(
-            title: "Arcade",
-            onTapAvatar: onAccountTap
-        )
+        .scrollEdgeEffectStyle(.soft, for: .all)
+        .background(AppStoreColors.background)
+        .toolbarVisibility(.hidden, for: .navigationBar)
+        .refreshable {
+            await dataStore?.refresh()
+        }
+        .sheet(item: $selectedEditorial) { editorial in
+            EditorialStorySheetView(item: editorial) { app in
+                onSelectApp?(app)
+            }
+        }
         .alert("Apple Arcade", isPresented: $isShowingTrialAlert) {
             Button("OK", role: .cancel) {}
         } message: {
@@ -87,26 +124,27 @@ struct ArcadeView: View {
 
     private var arcadeHeroBanner: some View {
         ZStack(alignment: .bottomLeading) {
-            // Deep luxurious dark slate-to-indigo gradient
-            LinearGradient(
-                colors: [
-                    Color(uiColor: .darkGray).opacity(0.95),
-                    Color.indigo.opacity(0.72),
-                    Color.black
+            MeshGradient(
+                width: 3,
+                height: 3,
+                points: [
+                    [0.0, 0.0], [0.5, 0.0], [1.0, 0.0],
+                    [0.0, 0.5], [0.55, 0.45], [1.0, 0.5],
+                    [0.0, 1.0], [0.5, 1.0], [1.0, 1.0]
                 ],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
+                colors: [
+                    Color(red: 0.14, green: 0.12, blue: 0.24),
+                    Color(red: 0.30, green: 0.16, blue: 0.52),
+                    Color(red: 0.72, green: 0.16, blue: 0.42),
+                    Color(red: 0.12, green: 0.10, blue: 0.20),
+                    Color(red: 0.28, green: 0.14, blue: 0.48),
+                    Color(red: 0.52, green: 0.12, blue: 0.38),
+                    Color.black,
+                    Color(red: 0.10, green: 0.08, blue: 0.16),
+                    Color(red: 0.18, green: 0.08, blue: 0.24)
+                ]
             )
 
-            // Subtle ambient highlight glow
-            RadialGradient(
-                colors: [Color.pink.opacity(0.28), Color.clear],
-                center: .topTrailing,
-                startRadius: 10,
-                endRadius: 210
-            )
-
-            // Decorative Arcade emblem
             Image("TabArcadeJoystick")
                 .renderingMode(.template)
                 .resizable()
@@ -131,11 +169,11 @@ struct ArcadeView: View {
                         .foregroundStyle(.white.opacity(0.9))
                 }
 
-                Text("200+ incredibly fun games.")
+                Text("Hơn 200 trò chơi cực vui.")
                     .appStoreTypography(.editorialTitle)
                     .foregroundStyle(.white)
 
-                Text("No ads. No in-app purchases.")
+                Text("Không quảng cáo. Không mua in-app.")
                     .font(.system(size: 16, weight: .medium))
                     .foregroundStyle(.white.opacity(0.84))
 
@@ -143,7 +181,7 @@ struct ArcadeView: View {
                     Button {
                         isShowingTrialAlert = true
                     } label: {
-                        Text("Try It Free")
+                        Text("Dùng thử miễn phí")
                             .font(.system(size: 15, weight: .bold))
                             .foregroundStyle(.black)
                             .padding(.horizontal, AppStoreSpacing.lg)
@@ -152,7 +190,7 @@ struct ArcadeView: View {
                     }
                     .buttonStyle(.plain)
 
-                    Text("1 month free, then $6.99/mo")
+                    Text("Miễn phí 1 tháng, sau đó 179.000đ/tháng")
                         .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(.white.opacity(0.75))
                 }
@@ -174,9 +212,10 @@ private struct ArcadePreviewWrapper: View {
 
     var body: some View {
         NavigationStack(path: $path) {
-            ArcadeView(onSelectSeeAll: { route in
-                path.append(route)
-            })
+            ArcadeView(
+                onSelectApp: { path.append($0) },
+                onSelectSeeAll: { path.append($0) }
+            )
             .navigationDestination(for: AppItem.self) { app in
                 AppDetailView(app: app)
             }
@@ -185,6 +224,7 @@ private struct ArcadePreviewWrapper: View {
             }
         }
         .environment(AppDownloadStore())
+        .environment(AppStoreDataStore())
     }
 }
 

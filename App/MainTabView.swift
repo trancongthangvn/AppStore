@@ -15,6 +15,8 @@ enum AppTab: Hashable, CaseIterable, Sendable {
 
 /// Root application shell managing 5 independent `NavigationStack`s and a centralized Account sheet.
 struct MainTabView: View {
+    @Environment(AppStoreDataStore.self) private var dataStore: AppStoreDataStore?
+
     @State private var selectedTab: AppTab = .today
     @State private var todayPath = NavigationPath()
     @State private var gamesPath = NavigationPath()
@@ -24,97 +26,140 @@ struct MainTabView: View {
     @State private var isShowingAccount = false
 
     var body: some View {
+        tabContent
+            .tint(AppStoreColors.accent)
+            .overlay {
+                AppStoreToastOverlay()
+            }
+            .pixelCompareDebugOverlay()
+            .sheet(isPresented: $isShowingAccount) {
+                AccountSheetView()
+            }
+            .task {
+                await dataStore?.loadInitialData()
+            }
+    }
+
+    // MARK: - iOS 26 Liquid Glass Tab Bar + Detached Search Role
+
+    private var tabContent: some View {
         TabView(selection: $selectedTab) {
-            NavigationStack(path: $todayPath) {
-                TodayView(
-                    onAccountTap: openAccountSheet,
-                    onSelectApp: { app in
-                        todayPath.append(app)
-                    }
-                )
-                .navigationDestination(for: AppItem.self) { app in
-                    AppDetailView(app: app)
-                }
+            Tab("Hôm nay", image: "TabTodayCard", value: AppTab.today) {
+                todayStack
             }
-            .tabItem {
-                Label("Today", systemImage: "doc.text.image")
-            }
-            .tag(AppTab.today)
 
-            NavigationStack(path: $gamesPath) {
-                GamesView(
-                    onAccountTap: openAccountSheet,
-                    onSelectSeeAll: { route in
-                        gamesPath.append(route)
-                    }
-                )
-                .navigationDestination(for: AppItem.self) { app in
-                    AppDetailView(app: app)
-                }
-                .navigationDestination(for: SeeAllAppsRoute.self) { route in
-                    SeeAllAppsView(route: route)
-                }
+            Tab("Trò chơi", image: "TabGamesRocket", value: AppTab.games) {
+                gamesStack
             }
-            .tabItem {
-                Label("Games", image: "TabGamesRocket")
-            }
-            .tag(AppTab.games)
 
-            NavigationStack(path: $appsPath) {
-                AppsView(
-                    onAccountTap: openAccountSheet,
-                    onSelectSeeAll: { route in
-                        appsPath.append(route)
-                    }
-                )
-                .navigationDestination(for: AppItem.self) { app in
-                    AppDetailView(app: app)
-                }
-                .navigationDestination(for: SeeAllAppsRoute.self) { route in
-                    SeeAllAppsView(route: route)
-                }
+            Tab("Ứng dụng", systemImage: "square.stack.3d.up.fill", value: AppTab.apps) {
+                appsStack
             }
-            .tabItem {
-                Label("Apps", systemImage: "square.stack.3d.up.fill")
-            }
-            .tag(AppTab.apps)
 
-            NavigationStack(path: $arcadePath) {
-                ArcadeView(
-                    onAccountTap: openAccountSheet,
-                    onSelectSeeAll: { route in
-                        arcadePath.append(route)
-                    }
-                )
-                .navigationDestination(for: AppItem.self) { app in
-                    AppDetailView(app: app)
-                }
-                .navigationDestination(for: SeeAllAppsRoute.self) { route in
-                    SeeAllAppsView(route: route)
-                }
+            Tab("Arcade", image: "TabArcadeJoystick", value: AppTab.arcade) {
+                arcadeStack
             }
-            .tabItem {
-                Label("Arcade", image: "TabArcadeJoystick")
-            }
-            .tag(AppTab.arcade)
 
-            NavigationStack(path: $searchPath) {
-                SearchView(onAccountTap: openAccountSheet)
-                    .navigationDestination(for: AppItem.self) { app in
-                        AppDetailView(app: app)
-                    }
-                    .navigationDestination(for: SeeAllAppsRoute.self) { route in
-                        SeeAllAppsView(route: route)
-                    }
+            Tab("Tìm kiếm", systemImage: "magnifyingglass", value: AppTab.search) {
+                searchStack
             }
-            .tabItem {
-                Label("Search", systemImage: "magnifyingglass")
-            }
-            .tag(AppTab.search)
         }
-        .tint(AppStoreColors.accent)
-        .sheet(isPresented: $isShowingAccount) {
-            AccountSheetView()
+        .tabBarMinimizeBehavior(.never)
+    }
+
+    // MARK: - Independent Navigation Stacks
+
+    private var todayStack: some View {
+        NavigationStack(path: $todayPath) {
+            TodayView(
+                onAccountTap: openAccountSheet,
+                onSelectApp: { app in
+                    todayPath.append(app)
+                }
+            )
+            .navigationDestination(for: AppItem.self) { app in
+                AppDetailView(app: app)
+            }
+        }
+    }
+
+    private var gamesStack: some View {
+        NavigationStack(path: $gamesPath) {
+            GamesView(
+                onAccountTap: openAccountSheet,
+                onSelectApp: { app in
+                    gamesPath.append(app)
+                },
+                onSelectSeeAll: { route in
+                    gamesPath.append(route)
+                }
+            )
+            .navigationDestination(for: AppItem.self) { app in
+                AppDetailView(app: app)
+            }
+            .navigationDestination(for: SeeAllAppsRoute.self) { route in
+                SeeAllAppsView(route: route)
+            }
+        }
+    }
+
+    private var appsStack: some View {
+        NavigationStack(path: $appsPath) {
+            AppsView(
+                onAccountTap: openAccountSheet,
+                onSelectApp: { app in
+                    appsPath.append(app)
+                },
+                onSelectSeeAll: { route in
+                    appsPath.append(route)
+                }
+            )
+            .navigationDestination(for: AppItem.self) { app in
+                AppDetailView(app: app)
+            }
+            .navigationDestination(for: SeeAllAppsRoute.self) { route in
+                SeeAllAppsView(route: route)
+            }
+        }
+    }
+
+    private var arcadeStack: some View {
+        NavigationStack(path: $arcadePath) {
+            ArcadeView(
+                onAccountTap: openAccountSheet,
+                onSelectApp: { app in
+                    arcadePath.append(app)
+                },
+                onSelectSeeAll: { route in
+                    arcadePath.append(route)
+                }
+            )
+            .navigationDestination(for: AppItem.self) { app in
+                AppDetailView(app: app)
+            }
+            .navigationDestination(for: SeeAllAppsRoute.self) { route in
+                SeeAllAppsView(route: route)
+            }
+        }
+    }
+
+    private var searchStack: some View {
+        NavigationStack(path: $searchPath) {
+            SearchView(
+                onAccountTap: openAccountSheet,
+                onSelectApp: { app in
+                    searchPath.append(app)
+                },
+                onSelectSeeAll: { route in
+                    searchPath.append(route)
+                }
+            )
+            .navigationDestination(for: AppItem.self) { app in
+                AppDetailView(app: app)
+            }
+            .navigationDestination(for: SeeAllAppsRoute.self) { route in
+                SeeAllAppsView(route: route)
+            }
         }
     }
 

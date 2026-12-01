@@ -48,24 +48,7 @@ private struct InAppEventCardView: View {
             VStack(spacing: 0) {
                 NavigationLink(value: event.app) {
                     ZStack(alignment: .bottomLeading) {
-                        event.theme.gradient
-
-                        Image(systemName: event.symbol)
-                            .font(.system(size: 86, weight: .semibold))
-                            .symbolRenderingMode(.hierarchical)
-                            .foregroundStyle(.white.opacity(0.24))
-                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-                            .padding(.top, AppStoreSpacing.md)
-                            .padding(.trailing, AppStoreSpacing.md)
-
-                        LinearGradient(
-                            stops: [
-                                .init(color: .clear, location: 0.28),
-                                .init(color: .black.opacity(0.64), location: 1.0)
-                            ],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        )
+                        Color.clear
 
                         VStack(alignment: .leading, spacing: AppStoreSpacing.xxs) {
                             Text(event.title)
@@ -75,13 +58,62 @@ private struct InAppEventCardView: View {
 
                             Text(event.subtitle)
                                 .appStoreTypography(.appSubtitle)
-                                .foregroundStyle(.white.opacity(0.86))
+                                .foregroundStyle(.white.opacity(0.9))
                                 .lineLimit(2)
                         }
-                        .padding(AppStoreSpacing.md)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.top, 30)
+                        .padding(.horizontal, AppStoreSpacing.md)
+                        .padding(.bottom, AppStoreSpacing.md)
+                        .background {
+                            ZStack {
+                                Rectangle().fill(.ultraThinMaterial)
+                                LinearGradient(
+                                    colors: [.black.opacity(0.45), .black.opacity(0.80)],
+                                    startPoint: .top,
+                                    endPoint: .bottom
+                                )
+                            }
+                            .mask(
+                                LinearGradient(
+                                    stops: [
+                                        .init(color: .clear, location: 0.0),
+                                        .init(color: .black, location: 0.28),
+                                        .init(color: .black, location: 1.0)
+                                    ],
+                                    startPoint: .top,
+                                    endPoint: .bottom
+                                )
+                            )
+                        }
+                        .environment(\.colorScheme, .dark)
                     }
                     .frame(maxWidth: .infinity)
                     .frame(height: 176)
+                    .background {
+                        ZStack {
+                            event.theme.gradient
+
+                            if let imageURL = event.app.screenshotURLs.first ?? event.app.screenshots.first?.imageURL {
+                                CachedAsyncImage(
+                                    url: imageURL,
+                                    contentMode: .fill,
+                                    targetSize: CGSize(width: 360, height: 176)
+                                ) {
+                                    event.theme.gradient
+                                }
+                            } else {
+                                Image(systemName: event.symbol)
+                                    .font(.system(size: 86, weight: .semibold))
+                                    .symbolRenderingMode(.hierarchical)
+                                    .foregroundStyle(.white.opacity(0.24))
+                                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                                    .padding(.top, AppStoreSpacing.md)
+                                    .padding(.trailing, AppStoreSpacing.md)
+                            }
+                        }
+                    }
+                    .clipped()
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
