@@ -275,11 +275,30 @@ struct EditorialCardView: View {
         return "Tuyển chọn nổi bật từ đội ngũ biên tập App Store."
     }
 
+    private var resolvedLocalHeroImage: UIImage? {
+        guard let names = item.primaryApp?.localScreenshotNames else { return nil }
+        for name in names where !name.isEmpty {
+            if let image = UIImage(named: name) {
+                return image
+            }
+        }
+        return nil
+    }
+
     private var heroArtworkBackground: some View {
         ZStack {
             item.heroTheme.gradient
 
-            if let heroImageURL = item.primaryApp?.screenshotURLs.first ?? item.primaryApp?.screenshots.first?.imageURL {
+            if let localHero = resolvedLocalHeroImage {
+                Color.clear
+                    .overlay {
+                        Image(uiImage: localHero)
+                            .resizable()
+                            .scaledToFill()
+                    }
+                    .scaleEffect(TodayPixelSpec.heroImageScale)
+                    .clipped()
+            } else if let heroImageURL = item.primaryApp?.screenshotURLs.first ?? item.primaryApp?.screenshots.first?.imageURL {
                 CachedAsyncImage(
                     url: heroImageURL,
                     contentMode: .fill,
@@ -289,7 +308,7 @@ struct EditorialCardView: View {
                 }
                 .scaleEffect(TodayPixelSpec.heroImageScale)
                 .clipped()
-            } else if let primaryApp = item.primaryApp, primaryApp.iconURL != nil {
+            } else if let primaryApp = item.primaryApp, primaryApp.localIconName != nil || primaryApp.iconURL != nil {
                 AppIconView(app: primaryApp, size: .large)
                     .shadow(color: .black.opacity(0.28), radius: 20, y: 10)
             } else {

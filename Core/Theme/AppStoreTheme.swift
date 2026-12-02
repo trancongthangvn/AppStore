@@ -426,22 +426,47 @@ struct ThemeShowcaseView: View {
     }
 }
 
-// MARK: - iOS 26 Liquid Glass Modifiers
+// MARK: - iOS 26 Liquid Glass Modifiers (with iOS 18 Material Fallbacks)
 
 extension View {
-    /// Applies interactive iOS 26 Liquid Glass capsule styling for pills and floating controls.
+    /// Applies interactive iOS 26 Liquid Glass capsule styling with an `.ultraThinMaterial` fallback on iOS 18.
+    @ViewBuilder
     func appStoreGlassPill() -> some View {
-        glassEffect(.regular.interactive(), in: .capsule)
+        if #available(iOS 26.0, *) {
+            glassEffect(.regular.interactive(), in: .capsule)
+        } else {
+            background(.ultraThinMaterial, in: Capsule())
+        }
     }
 
-    /// Applies iOS 26 Liquid Glass card styling with continuous squircle geometry.
+    /// Applies iOS 26 Liquid Glass card styling with continuous squircle geometry and iOS 18 material fallback.
+    @ViewBuilder
     func appStoreGlassCard(radius: CGFloat = AppStoreRadius.editorialCard) -> some View {
-        glassEffect(.regular, in: .rect(cornerRadius: radius, style: .continuous))
+        if #available(iOS 26.0, *) {
+            glassEffect(.regular, in: .rect(cornerRadius: radius, style: .continuous))
+        } else {
+            background(.ultraThinMaterial, in: .rect(cornerRadius: radius, style: .continuous))
+        }
     }
 
-    /// Applies interactive circular iOS 26 Liquid Glass styling for floating icon buttons.
+    /// Applies interactive circular iOS 26 Liquid Glass styling with an `.ultraThinMaterial` fallback on iOS 18.
+    @ViewBuilder
     func appStoreGlassCircle() -> some View {
-        glassEffect(.regular.interactive(), in: .circle)
+        if #available(iOS 26.0, *) {
+            glassEffect(.regular.interactive(), in: .circle)
+        } else {
+            background(.ultraThinMaterial, in: Circle())
+        }
+    }
+
+    /// Applies soft scroll edge blur on iOS 26+ while remaining a clean no-op on iOS 18.
+    @ViewBuilder
+    func appStoreSoftScrollEdge() -> some View {
+        if #available(iOS 26.0, *) {
+            scrollEdgeEffectStyle(.soft, for: .all)
+        } else {
+            self
+        }
     }
 }
 

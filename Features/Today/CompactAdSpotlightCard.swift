@@ -56,7 +56,7 @@ struct CompactAdSpotlightCard: View {
                             .truncationMode(.tail)
 
                         HStack(spacing: 6) {
-                            Text("Quảng cáo")
+                            Text(L10n.text(vi: "Quảng cáo", en: "Ad"))
                                 .font(.system(size: 11, weight: .semibold))
                                 .foregroundStyle(.white)
                                 .padding(.horizontal, 6)

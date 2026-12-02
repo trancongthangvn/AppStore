@@ -8,6 +8,7 @@ struct StoreSectionRenderer: View {
     let onSelectEditorial: (EditorialItem) -> Void
     let onSeeAll: (String, [AppItem]) -> Void
     let onSelectCategory: (AppCategoryItem) -> Void
+    var onSeeAllCategories: (() -> Void)? = nil
 
     var body: some View {
         switch section.kind {
@@ -130,7 +131,8 @@ struct StoreSectionRenderer: View {
             TopCategoriesSection(
                 title: title,
                 categories: categories,
-                onSelectCategory: onSelectCategory
+                onSelectCategory: onSelectCategory,
+                onSeeAllCategories: onSeeAllCategories
             )
         }
     }

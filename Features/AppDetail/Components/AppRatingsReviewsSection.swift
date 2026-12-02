@@ -56,8 +56,8 @@ struct AppRatingsReviewsSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: AppStoreSpacing.md) {
             SectionHeaderView(
-                title: "Xếp hạng & Nhận xét",
-                actionTitle: "Xem tất cả",
+                title: L10n.text(vi: "Xếp hạng & Nhận xét", en: "Ratings & Reviews"),
+                actionTitle: L10n.text(vi: "Xem tất cả", en: "See All"),
                 showTopDivider: true,
                 onAction: { isShowingAllReviews = true }
             )
@@ -69,7 +69,7 @@ struct AppRatingsReviewsSection: View {
                         .font(.system(size: 52, weight: .bold, design: .rounded))
                         .foregroundStyle(AppStoreColors.primaryText)
 
-                    Text("trên 5")
+                    Text(L10n.text(vi: "trên 5", en: "out of 5"))
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(AppStoreColors.secondaryText)
                 }
@@ -100,7 +100,7 @@ struct AppRatingsReviewsSection: View {
                         }
                     }
 
-                    Text("\(app.ratingCountText) Ratings")
+                    Text(L10n.text(vi: "\(app.ratingCountText) xếp hạng", en: "\(app.ratingCountText) Ratings"))
                         .font(.system(size: 12, weight: .regular))
                         .foregroundStyle(AppStoreColors.secondaryText)
                         .padding(.top, 2)
@@ -139,11 +139,11 @@ struct AppRatingsReviewsSection: View {
                     .appStoreHorizontalPadding()
                 }
                 .background(AppStoreColors.background)
-                .navigationTitle("Ratings & Reviews")
+                .navigationTitle(L10n.text(vi: "Xếp hạng & Nhận xét", en: "Ratings & Reviews"))
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .topBarTrailing) {
-                        Button("Done") {
+                        Button(L10n.text(vi: "Xong", en: "Done")) {
                             isShowingAllReviews = false
                         }
                         .fontWeight(.semibold)
@@ -158,7 +158,7 @@ struct AppRatingsReviewsSection: View {
     private var aiReviewSummaryCard: some View {
         VStack(alignment: .leading, spacing: AppStoreSpacing.xs) {
             HStack(spacing: 6) {
-                Text("Mọi người đang nói gì")
+                Text(L10n.text(vi: "Mọi người đang nói gì", en: "What People Are Saying"))
                     .font(.system(size: 16, weight: .bold))
                     .foregroundStyle(AppStoreColors.primaryText)
 
@@ -175,7 +175,7 @@ struct AppRatingsReviewsSection: View {
                             )
                         )
 
-                    Text("Tóm tắt từ nhận xét")
+                    Text(L10n.text(vi: "Tóm tắt từ nhận xét", en: "Summarized from reviews"))
                         .font(.system(size: 11, weight: .medium))
                         .foregroundStyle(AppStoreColors.secondaryText)
                 }
@@ -216,27 +216,51 @@ struct AppRatingsReviewsSection: View {
         let name = app.name
 
         if app.sectionType == .game || lowerCategory.contains("game") || lowerCategory.contains("trò chơi") {
-            return "Players praise \(name) for its responsive controls, crisp visuals, and rewarding progression loop. Many reviewers highlight smooth frame rates on iPhone and frequent seasonal events that keep matches engaging."
+            return L10n.text(
+                vi: "Người chơi đánh giá cao \(name) nhờ điều khiển mượt mà, đồ hoạ sắc nét và nhịp chơi cuốn hút. Nhiều nhận xét khen tốc độ khung hình ổn định trên iPhone cùng các sự kiện mùa giải hấp dẫn.",
+                en: "Players praise \(name) for its responsive controls, crisp visuals, and rewarding progression loop. Many reviewers highlight smooth frame rates on iPhone and frequent seasonal events that keep matches engaging."
+            )
         }
         if lowerCategory.contains("photo") || lowerCategory.contains("video") || lowerCategory.contains("ảnh") {
-            return "Users love \(name) for its intuitive editing tools, fast export speeds, and clean results without a steep learning curve. Reviewers frequently note that presets and fine-grained adjustments make everyday creative work effortless."
+            return L10n.text(
+                vi: "Người dùng yêu thích \(name) nhờ bộ công cụ chỉnh sửa trực quan, tốc độ xuất nhanh và chất lượng sắc nét. Nhiều đánh giá khen các bộ lọc dựng sẵn giúp sáng tạo mỗi ngày dễ dàng hơn.",
+                en: "Users love \(name) for its intuitive editing tools, fast export speeds, and clean results without a steep learning curve. Reviewers frequently note that presets and fine-grained adjustments make everyday creative work effortless."
+            )
         }
         if lowerCategory.contains("finance") || lowerCategory.contains("tài chính") {
-            return "Reviewers highlight \(name) for quick transfers, clear transaction tracking, and reliable Face ID sign-in. Many users appreciate the uncluttered layout that makes checking balances and managing daily payments straightforward."
+            return L10n.text(
+                vi: "Người dùng đánh giá cao \(name) ở tốc độ chuyển khoản nhanh, theo dõi giao dịch rõ ràng và đăng nhập Face ID ổn định. Giao diện gọn gàng giúp kiểm tra số dư và thanh toán hàng ngày thuận tiện.",
+                en: "Reviewers highlight \(name) for quick transfers, clear transaction tracking, and reliable Face ID sign-in. Many users appreciate the uncluttered layout that makes checking balances and managing daily payments straightforward."
+            )
         }
         if lowerCategory.contains("social") || lowerCategory.contains("mạng xã hội") {
-            return "People frequently mention how fast and reliable \(name) feels for staying connected with friends and groups. Reviewers appreciate crisp media sharing, responsive messaging, and thoughtful notification controls."
+            return L10n.text(
+                vi: "Người dùng khen \(name) hoạt động nhanh, ổn định khi nhắn tin và kết nối bạn bè. Nhiều nhận xét đánh giá cao chất lượng chia sẻ ảnh, video và khả năng kiểm soát thông báo linh hoạt.",
+                en: "People frequently mention how fast and reliable \(name) feels for staying connected with friends and groups. Reviewers appreciate crisp media sharing, responsive messaging, and thoughtful notification controls."
+            )
         }
-        if lowerCategory.contains("music") || lowerCategory.contains("entertainment") || lowerCategory.contains("giải trí") {
-            return "Listeners and viewers praise \(name) for personalized recommendations, smooth playback, and seamless background listening. Many reviewers highlight offline access and quick search as standout everyday features."
+        if lowerCategory.contains("music") || lowerCategory.contains("entertainment") || lowerCategory.contains("giải trí") || lowerCategory.contains("nhạc") {
+            return L10n.text(
+                vi: "Người dùng đánh giá cao \(name) ở gợi ý cá nhân hóa, phát nội dung mượt mà và hỗ trợ chạy nền ổn định. Tìm kiếm nhanh và tải ngoại tuyến là những điểm cộng được nhắc đến nhiều nhất.",
+                en: "Listeners and viewers praise \(name) for personalized recommendations, smooth playback, and seamless background listening. Many reviewers highlight offline access and quick search as standout everyday features."
+            )
         }
-        if lowerCategory.contains("productivity") || lowerCategory.contains("business") || lowerCategory.contains("hiệu suất") {
-            return "Users commend \(name) for streamlining daily tasks with a clean, distraction-free workspace and fast iCloud syncing. Reviewers often note its speed, keyboard shortcuts, and dependable performance across busy workflows."
+        if lowerCategory.contains("productivity") || lowerCategory.contains("business") || lowerCategory.contains("năng suất") || lowerCategory.contains("kinh doanh") {
+            return L10n.text(
+                vi: "Người dùng khen \(name) giúp sắp xếp công việc gọn gàng, đồng bộ iCloud nhanh và hoạt động ổn định. Giao diện tối giản giúp tập trung cao độ trong suốt ngày làm việc.",
+                en: "Users commend \(name) for streamlining daily tasks with a clean, distraction-free workspace and fast iCloud syncing. Reviewers often note its speed, keyboard shortcuts, and dependable performance across busy workflows."
+            )
         }
         if lowerCategory.contains("education") || lowerCategory.contains("giáo dục") {
-            return "Learners praise \(name) for bite-sized lessons, clear progress tracking, and motivating daily practice reminders. Many reviewers highlight how approachable the interface feels for both beginners and returning learners."
+            return L10n.text(
+                vi: "Người học yêu thích \(name) nhờ bài học ngắn gọn, theo dõi tiến độ rõ ràng và nhắc nhở luyện tập mỗi ngày. Giao diện thân thiện phù hợp cả người mới bắt đầu.",
+                en: "Learners praise \(name) for bite-sized lessons, clear progress tracking, and motivating daily practice reminders. Many reviewers highlight how approachable the interface feels for both beginners and returning learners."
+            )
         }
-        return "Users frequently praise \(name) for its polished interface, fast launch times, and dependable everyday stability in \(app.category). Reviewers highlight thoughtful iOS integration and regular updates from \(app.developer)."
+        return L10n.text(
+            vi: "Người dùng đánh giá cao \(name) về giao diện tinh gọn, tốc độ mở nhanh và độ ổn định cao trong mục \(app.category). Nhiều nhận xét khen khả năng tương thích mượt mà với iOS từ \(app.developer).",
+            en: "Users frequently praise \(name) for its polished interface, fast launch times, and dependable everyday stability in \(app.category). Reviewers highlight thoughtful iOS integration and regular updates from \(app.developer)."
+        )
     }
 
     private func reviewCard(_ review: ReviewMock) -> some View {

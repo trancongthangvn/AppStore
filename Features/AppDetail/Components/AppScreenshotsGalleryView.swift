@@ -1,19 +1,37 @@
 import SwiftUI
+import UIKit
 
-/// Horizontal snapping preview screenshot gallery rendering real App Store screenshots via
-/// `CachedAsyncImage` in standard iPhone proportions (`230 × 498pt`, 18pt continuous squircle,
-/// 0.5pt hairline border), an iPhone device indicator, and an iOS 26 Zoom Transition full-screen
-/// viewer supporting pinch-to-zoom (`MagnifyGesture`) and a Liquid Glass close button.
+/// Horizontal snapping preview screenshot gallery rendering local Asset Catalog screenshots first
+/// (for Custom Apps), then real App Store screenshots via `CachedAsyncImage`, in standard iPhone
+/// proportions (`230 × 498pt`, 18pt continuous squircle, 0.5pt hairline border), an iPhone device
+/// indicator, and an iOS 26 Zoom Transition full-screen viewer supporting pinch-to-zoom.
 struct AppScreenshotsGalleryView: View {
+    let localScreenshotNames: [String]
     let screenshotURLs: [URL]
     let fallbackScreenshots: [ScreenshotMock]
 
     @Namespace private var screenshotNamespace
     @State private var selectedScreenshotIndex: Int?
 
-    init(screenshotURLs: [URL] = [], screenshots: [ScreenshotMock]) {
+    init(
+        localScreenshotNames: [String] = [],
+        screenshotURLs: [URL] = [],
+        screenshots: [ScreenshotMock]
+    ) {
+        self.localScreenshotNames = localScreenshotNames
         self.screenshotURLs = screenshotURLs
         self.fallbackScreenshots = screenshots
+    }
+
+    private var validLocalImages: [UIImage] {
+        localScreenshotNames.compactMap { name in
+            guard !name.isEmpty else { return nil }
+            return UIImage(named: name)
+        }
+    }
+
+    private var hasLocalImages: Bool {
+        !validLocalImages.isEmpty
     }
 
     private var hasRealURLs: Bool {
@@ -33,14 +51,25 @@ struct AppScreenshotsGalleryView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: AppStoreSpacing.sm) {
-            Text("Xem trước")
+            Text(L10n.text(vi: "Xem trước", en: "Preview"))
                 .appStoreTypography(.sectionTitle)
                 .foregroundStyle(AppStoreColors.primaryText)
                 .appStoreHorizontalPadding()
 
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(spacing: AppStoreSpacing.sm) {
-                    if hasRealURLs {
+                    if hasLocalImages {
+                        ForEach(Array(validLocalImages.enumerated()), id: \.offset) { index, uiImage in
+                            Button {
+                                selectedScreenshotIndex = index
+                            } label: {
+                                LocalScreenshotCard(uiImage: uiImage)
+                                    .frame(width: 230, height: 498)
+                                    .matchedTransitionSource(id: index, in: screenshotNamespace)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    } else if hasRealURLs {
                         ForEach(Array(screenshotURLs.enumerated()), id: \.offset) { index, url in
                             Button {
                                 selectedScreenshotIndex = index
@@ -82,12 +111,30 @@ struct AppScreenshotsGalleryView: View {
         }
         .fullScreenCover(item: presentedIndex) { selection in
             ScreenshotFullScreenViewer(
+                localImages: validLocalImages,
                 screenshotURLs: screenshotURLs,
                 fallbackScreenshots: fallbackScreenshots,
                 initialIndex: selection.id
             )
             .navigationTransition(.zoom(sourceID: selection.id, in: screenshotNamespace))
         }
+    }
+}
+
+// MARK: - Local Asset Screenshot Card
+
+private struct LocalScreenshotCard: View {
+    let uiImage: UIImage
+
+    var body: some View {
+        Color.clear
+            .overlay {
+                Image(uiImage: uiImage)
+                    .resizable()
+                    .scaledToFill()
+            }
+            .clipped()
+            .hairlineSquircle(18, borderColor: Color.primary.opacity(0.1), lineWidth: 0.5)
     }
 }
 
@@ -222,16 +269,27 @@ private struct ZoomableScreenshotItem<Content: View>: View {
 // MARK: - Full-Screen Swipeable Viewer with Liquid Glass Close Button
 
 private struct ScreenshotFullScreenViewer: View {
+    let localImages: [UIImage]
     let screenshotURLs: [URL]
     let fallbackScreenshots: [ScreenshotMock]
 
     @State private var currentIndex: Int
     @Environment(\.dismiss) private var dismiss
 
-    init(screenshotURLs: [URL], fallbackScreenshots: [ScreenshotMock], initialIndex: Int) {
+    init(
+        localImages: [UIImage] = [],
+        screenshotURLs: [URL],
+        fallbackScreenshots: [ScreenshotMock],
+        initialIndex: Int
+    ) {
+        self.localImages = localImages
         self.screenshotURLs = screenshotURLs
         self.fallbackScreenshots = fallbackScreenshots
         self._currentIndex = State(initialValue: initialIndex)
+    }
+
+    private var hasLocalImages: Bool {
+        !localImages.isEmpty
     }
 
     private var hasRealURLs: Bool {
@@ -239,7 +297,8 @@ private struct ScreenshotFullScreenViewer: View {
     }
 
     private var count: Int {
-        hasRealURLs ? screenshotURLs.count : fallbackScreenshots.count
+        if hasLocalImages { return localImages.count }
+        return hasRealURLs ? screenshotURLs.count : fallbackScreenshots.count
     }
 
     var body: some View {
@@ -248,7 +307,20 @@ private struct ScreenshotFullScreenViewer: View {
                 .ignoresSafeArea()
 
             TabView(selection: $currentIndex) {
-                if hasRealURLs {
+                if hasLocalImages {
+                    ForEach(Array(localImages.enumerated()), id: \.offset) { index, uiImage in
+                        ZoomableScreenshotItem {
+                            Image(uiImage: uiImage)
+                                .resizable()
+                                .scaledToFit()
+                                .hairlineSquircle(18, borderColor: Color.primary.opacity(0.12), lineWidth: 0.5)
+                        }
+                        .padding(.horizontal, AppStoreSpacing.lg)
+                        .padding(.top, 56)
+                        .padding(.bottom, AppStoreSpacing.xl)
+                        .tag(index)
+                    }
+                } else if hasRealURLs {
                     ForEach(Array(screenshotURLs.enumerated()), id: \.offset) { index, url in
                         ZoomableScreenshotItem {
                             CachedAsyncImage(url: url, contentMode: .fit) {
@@ -279,7 +351,7 @@ private struct ScreenshotFullScreenViewer: View {
 
             // Floating top bar with counter pill + iOS 26 Liquid Glass circular close button
             HStack {
-                Text("\(currentIndex + 1) of \(max(count, 1))")
+                Text("\(currentIndex + 1) / \(max(count, 1))")
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(AppStoreColors.primaryText)
                     .padding(.horizontal, 12)

@@ -3,7 +3,7 @@ import Foundation
 // MARK: - App Section Type
 
 /// Distinguishes standard applications from games across App Store tabs and search filters.
-enum AppSectionType: String, CaseIterable, Hashable, Sendable {
+enum AppSectionType: String, CaseIterable, Hashable, Codable, Sendable {
     case app
     case game
 
@@ -18,7 +18,7 @@ enum AppSectionType: String, CaseIterable, Hashable, Sendable {
 // MARK: - App Action State
 
 /// Represents the interactive state of the App Store download/action pill button.
-enum AppActionState: Hashable, Sendable {
+enum AppActionState: Hashable, Codable, Sendable {
     case get
     case price(String)
     case downloading(progress: Double)
@@ -34,7 +34,7 @@ enum AppActionState: Hashable, Sendable {
 // MARK: - Screenshot Mock
 
 /// Lightweight mock screenshot model rendered as a rich SwiftUI preview card on App Detail.
-struct ScreenshotMock: Identifiable, Hashable, Sendable {
+struct ScreenshotMock: Identifiable, Hashable, Codable, Sendable {
     let id: UUID
     let title: String
     let subtitle: String
@@ -62,7 +62,7 @@ struct ScreenshotMock: Identifiable, Hashable, Sendable {
 // MARK: - App Item
 
 /// Core data model representing an app or game across Today, Games, Apps, Search, and App Detail.
-struct AppItem: Identifiable, Hashable, Sendable {
+struct AppItem: Identifiable, Hashable, Codable, Sendable {
     let id: UUID
     let trackId: Int?
     let name: String
@@ -89,6 +89,13 @@ struct AppItem: Identifiable, Hashable, Sendable {
     let whatsNew: String
     let description: String
     let screenshots: [ScreenshotMock]
+
+    // MARK: - Custom App & TestFlight Distribution
+    let isCustomApp: Bool
+    let localIconName: String?
+    let localScreenshotNames: [String]
+    let testFlightURL: URL?
+    let customURLScheme: String?
 
     /// Alias preserving compatibility with existing views referencing `artworkURL`.
     var artworkURL: URL? { iconURL }
@@ -120,7 +127,12 @@ struct AppItem: Identifiable, Hashable, Sendable {
         version: String,
         whatsNew: String,
         description: String,
-        screenshots: [ScreenshotMock]
+        screenshots: [ScreenshotMock],
+        isCustomApp: Bool = false,
+        localIconName: String? = nil,
+        localScreenshotNames: [String] = [],
+        testFlightURL: URL? = nil,
+        customURLScheme: String? = nil
     ) {
         self.id = id
         self.trackId = trackId
@@ -148,6 +160,48 @@ struct AppItem: Identifiable, Hashable, Sendable {
         self.whatsNew = whatsNew
         self.description = description
         self.screenshots = screenshots
+        self.isCustomApp = isCustomApp
+        self.localIconName = localIconName
+        self.localScreenshotNames = localScreenshotNames
+        self.testFlightURL = testFlightURL
+        self.customURLScheme = customURLScheme
+    }
+
+    /// Returns a copy with an updated `chartRank` while preserving all metadata and Custom App fields.
+    func withChartRank(_ newRank: Int?) -> AppItem {
+        AppItem(
+            id: id,
+            trackId: trackId,
+            name: name,
+            subtitle: subtitle,
+            developer: developer,
+            sectionType: sectionType,
+            category: category,
+            iconSymbol: iconSymbol,
+            iconStyle: iconStyle,
+            iconURL: iconURL,
+            screenshotURLs: screenshotURLs,
+            storeURL: storeURL,
+            priceValue: priceValue,
+            defaultAction: defaultAction,
+            hasInAppPurchases: hasInAppPurchases,
+            isArcade: isArcade,
+            rating: rating,
+            ratingCountText: ratingCountText,
+            ageRating: ageRating,
+            chartRank: newRank,
+            sizeText: sizeText,
+            languageText: languageText,
+            version: version,
+            whatsNew: whatsNew,
+            description: description,
+            screenshots: screenshots,
+            isCustomApp: isCustomApp,
+            localIconName: localIconName,
+            localScreenshotNames: localScreenshotNames,
+            testFlightURL: testFlightURL,
+            customURLScheme: customURLScheme
+        )
     }
 
     /// Formatted single-decimal rating string (e.g. "4.8").

@@ -39,7 +39,7 @@ struct EditorialStoryDetailView: View {
                 }
                 .padding(.bottom, AppStoreSpacing.xxl)
             }
-            .scrollEdgeEffectStyle(.soft, for: .all)
+            .appStoreSoftScrollEdge()
             .ignoresSafeArea(edges: .top)
             .background(AppStoreColors.background)
 

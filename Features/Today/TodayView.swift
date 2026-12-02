@@ -46,7 +46,7 @@ struct TodayView: View {
                     // Day Header
                     if dayIndex == 0 {
                         HStack(alignment: .center) {
-                            Text("Hôm nay")
+                            Text(L10n.text(vi: "Hôm nay", en: "Today"))
                                 .font(.system(size: TodayPixelSpec.pageTitleFontSize, weight: .bold))
                                 .tracking(TodayPixelSpec.pageTitleTracking)
                                 .foregroundStyle(AppStoreColors.primaryText)
@@ -133,7 +133,7 @@ struct TodayView: View {
             .padding(.bottom, TodayPixelSpec.bottomSafePadding)
         }
         .scrollIndicators(.hidden)
-        .scrollEdgeEffectStyle(.soft, for: .all)
+        .appStoreSoftScrollEdge()
         .background(AppStoreColors.background)
         .toolbarVisibility(.hidden, for: .navigationBar)
         .refreshable {

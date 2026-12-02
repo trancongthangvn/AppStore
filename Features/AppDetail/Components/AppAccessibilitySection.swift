@@ -11,38 +11,40 @@ struct AppAccessibilitySection: View {
         let iconSymbol: String
     }
 
-    private static let allFeatures: [AccessibilityFeature] = [
-        AccessibilityFeature(
-            id: "voiceover",
-            title: "VoiceOver",
-            iconSymbol: "waveform.circle.fill"
-        ),
-        AccessibilityFeature(
-            id: "larger_text",
-            title: "Larger Text",
-            iconSymbol: "textformat.size"
-        ),
-        AccessibilityFeature(
-            id: "dark_interface",
-            title: "Dark Interface",
-            iconSymbol: "circle.lefthalf.filled"
-        ),
-        AccessibilityFeature(
-            id: "contrast",
-            title: "Sufficient Contrast",
-            iconSymbol: "circle.righthalf.filled"
-        ),
-        AccessibilityFeature(
-            id: "reduced_motion",
-            title: "Reduced Motion",
-            iconSymbol: "figure.walk.motion"
-        ),
-        AccessibilityFeature(
-            id: "differentiate_color",
-            title: "Differentiate Without Color Alone",
-            iconSymbol: "eye.circle.fill"
-        )
-    ]
+    private static var allFeatures: [AccessibilityFeature] {
+        [
+            AccessibilityFeature(
+                id: "voiceover",
+                title: "VoiceOver",
+                iconSymbol: "waveform.circle.fill"
+            ),
+            AccessibilityFeature(
+                id: "larger_text",
+                title: L10n.text(vi: "Chữ lớn hơn", en: "Larger Text"),
+                iconSymbol: "textformat.size"
+            ),
+            AccessibilityFeature(
+                id: "dark_interface",
+                title: L10n.text(vi: "Giao diện tối", en: "Dark Interface"),
+                iconSymbol: "circle.lefthalf.filled"
+            ),
+            AccessibilityFeature(
+                id: "contrast",
+                title: L10n.text(vi: "Độ tương phản cao", en: "Sufficient Contrast"),
+                iconSymbol: "circle.righthalf.filled"
+            ),
+            AccessibilityFeature(
+                id: "reduced_motion",
+                title: L10n.text(vi: "Giảm chuyển động", en: "Reduced Motion"),
+                iconSymbol: "figure.walk.motion"
+            ),
+            AccessibilityFeature(
+                id: "differentiate_color",
+                title: L10n.text(vi: "Phân biệt không cần màu sắc", en: "Differentiate Without Color Alone"),
+                iconSymbol: "eye.circle.fill"
+            )
+        ]
+    }
 
     /// Deterministically selects 3 to 5 supported accessibility features for each app.
     private var supportedFeatures: [AccessibilityFeature] {
@@ -63,11 +65,16 @@ struct AppAccessibilitySection: View {
                 .appStoreHorizontalPadding()
 
             VStack(alignment: .leading, spacing: AppStoreSpacing.xxs) {
-                Text("Trợ năng")
+                Text(L10n.text(vi: "Trợ năng", en: "Accessibility"))
                     .appStoreTypography(.sectionTitle)
                     .foregroundStyle(AppStoreColors.primaryText)
 
-                Text("Nhà phát triển cho biết ứng dụng này hỗ trợ các tính năng trợ năng sau.")
+                Text(
+                    L10n.text(
+                        vi: "Nhà phát triển cho biết ứng dụng này hỗ trợ các tính năng trợ năng sau.",
+                        en: "The developer indicated that this app supports the following accessibility features."
+                    )
+                )
                     .font(.system(size: 13))
                     .foregroundStyle(AppStoreColors.secondaryText)
                     .fixedSize(horizontal: false, vertical: true)

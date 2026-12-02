@@ -1052,33 +1052,33 @@ enum MockData {
     // MARK: - Categories (8 App Categories + 8 Game Categories)
 
     static let appCategories: [AppCategoryItem] = [
-        AppCategoryItem(name: "Photo & Video", iconSymbol: "camera.fill", color: .ocean, sectionType: .app),
-        AppCategoryItem(name: "Productivity", iconSymbol: "checkmark.circle.fill", color: .emerald, sectionType: .app),
-        AppCategoryItem(name: "Finance", iconSymbol: "chart.pie.fill", color: .forest, sectionType: .app),
-        AppCategoryItem(name: "Health & Fitness", iconSymbol: "heart.fill", color: .sunset, sectionType: .app),
-        AppCategoryItem(name: "Music", iconSymbol: "music.note", color: .crimson, sectionType: .app),
-        AppCategoryItem(name: "Social", iconSymbol: "bubble.left.and.bubble.right.fill", color: .violet, sectionType: .app),
-        AppCategoryItem(name: "Travel", iconSymbol: "airplane", color: .teal, sectionType: .app),
-        AppCategoryItem(name: "Education", iconSymbol: "graduationcap.fill", color: .amber, sectionType: .app)
+        AppCategoryItem(name: "Giải Trí", iconSymbol: "popcorn.fill", color: .sunset, sectionType: .app),
+        AppCategoryItem(name: "Mạng Xã Hội", iconSymbol: "bubble.left.and.bubble.right.fill", color: .crimson, sectionType: .app),
+        AppCategoryItem(name: "Lối Sống", iconSymbol: "chair.lounge.fill", color: .amber, sectionType: .app),
+        AppCategoryItem(name: "Hiệu Suất", iconSymbol: "checkmark.circle.fill", color: .emerald, sectionType: .app),
+        AppCategoryItem(name: "Ảnh & Video", iconSymbol: "camera.fill", color: .ocean, sectionType: .app),
+        AppCategoryItem(name: "Tài Chính", iconSymbol: "chart.pie.fill", color: .forest, sectionType: .app),
+        AppCategoryItem(name: "Giáo Dục", iconSymbol: "graduationcap.fill", color: .violet, sectionType: .app),
+        AppCategoryItem(name: "Sức Khoẻ", iconSymbol: "heart.fill", color: .teal, sectionType: .app)
     ]
 
     static let gameCategories: [AppCategoryItem] = [
-        AppCategoryItem(name: "Action", iconSymbol: "bolt.fill", color: .crimson, sectionType: .game),
-        AppCategoryItem(name: "RPG", iconSymbol: "flame.fill", color: .indigo, sectionType: .game),
-        AppCategoryItem(name: "Strategy", iconSymbol: "shield.lefthalf.filled", color: .slate, sectionType: .game),
-        AppCategoryItem(name: "Puzzle", iconSymbol: "puzzlepiece.extension.fill", color: .teal, sectionType: .game),
-        AppCategoryItem(name: "Racing", iconSymbol: "flag.checkered", color: .sunset, sectionType: .game),
-        AppCategoryItem(name: "Indie", iconSymbol: "sparkles", color: .amber, sectionType: .game),
-        AppCategoryItem(name: "Simulation", iconSymbol: "cube.fill", color: .forest, sectionType: .game),
-        AppCategoryItem(name: "Casual", iconSymbol: "cup.and.saucer.fill", color: .violet, sectionType: .game)
+        AppCategoryItem(name: "Hành Động", iconSymbol: "burst.fill", color: .sunset, sectionType: .game),
+        AppCategoryItem(name: "Đua Xe", iconSymbol: "flag.checkered", color: .slate, sectionType: .game),
+        AppCategoryItem(name: "Chiến Thuật", iconSymbol: "shield.lefthalf.filled", color: .crimson, sectionType: .game),
+        AppCategoryItem(name: "Nhập Vai", iconSymbol: "flame.fill", color: .indigo, sectionType: .game),
+        AppCategoryItem(name: "Giải Đố", iconSymbol: "puzzlepiece.extension.fill", color: .teal, sectionType: .game),
+        AppCategoryItem(name: "Phiêu Lưu", iconSymbol: "map.fill", color: .amber, sectionType: .game),
+        AppCategoryItem(name: "Mô Phỏng", iconSymbol: "cube.fill", color: .forest, sectionType: .game),
+        AppCategoryItem(name: "Thể Thao", iconSymbol: "sportscourt.fill", color: .ocean, sectionType: .game)
     ]
 
     static let arcadeCategories: [AppCategoryItem] = [
-        AppCategoryItem(name: "Arcade Originals", iconSymbol: "sparkles", color: .crimson, sectionType: .game),
-        AppCategoryItem(name: "Timeless Classics", iconSymbol: "crown.fill", color: .amber, sectionType: .game),
-        AppCategoryItem(name: "App Store Greats", iconSymbol: "star.fill", color: .indigo, sectionType: .game),
-        AppCategoryItem(name: "Family", iconSymbol: "figure.2.and.child.holdinghands", color: .emerald, sectionType: .game),
-        AppCategoryItem(name: "Multiplayer", iconSymbol: "person.2.fill", color: .ocean, sectionType: .game)
+        AppCategoryItem(name: "Chiến Thuật", iconSymbol: "shield.lefthalf.filled", color: .emerald, sectionType: .game),
+        AppCategoryItem(name: "Hành Động", iconSymbol: "burst.fill", color: .sunset, sectionType: .game),
+        AppCategoryItem(name: "Giải Đố", iconSymbol: "puzzlepiece.extension.fill", color: .ocean, sectionType: .game),
+        AppCategoryItem(name: "Gia Đình", iconSymbol: "figure.2.and.child.holdinghands", color: .crimson, sectionType: .game),
+        AppCategoryItem(name: "Thể Thao", iconSymbol: "sportscourt.fill", color: .indigo, sectionType: .game)
     ]
 
     // MARK: - Curated Collections & Charts

@@ -1,7 +1,9 @@
 import SwiftUI
+import UIKit
 
 /// Reusable iOS App Store squircle app icon powered by `CachedAsyncImage` for flicker-free
-/// scrolling. Prioritizes real `iconURL` artwork and falls back to `AppColorTheme` + SF Symbol.
+/// scrolling. Priority: local Asset Catalog image (`localIconName`) -> remote `iconURL` ->
+/// `AppColorTheme` gradient + SF Symbol fallback.
 struct AppIconView: View {
     enum Size: CGFloat, CaseIterable, Hashable, Sendable {
         case small = 44
@@ -13,19 +15,34 @@ struct AppIconView: View {
     let style: AppColorTheme
     let size: CGFloat
     let iconURL: URL?
+    let localIconName: String?
 
-    init(symbol: String, style: AppColorTheme, size: Size = .medium, iconURL: URL? = nil) {
+    init(
+        symbol: String,
+        style: AppColorTheme,
+        size: Size = .medium,
+        iconURL: URL? = nil,
+        localIconName: String? = nil
+    ) {
         self.symbol = symbol
         self.style = style
         self.size = size.rawValue
         self.iconURL = iconURL
+        self.localIconName = localIconName
     }
 
-    init(symbol: String, style: AppColorTheme, size: CGFloat, iconURL: URL? = nil) {
+    init(
+        symbol: String,
+        style: AppColorTheme,
+        size: CGFloat,
+        iconURL: URL? = nil,
+        localIconName: String? = nil
+    ) {
         self.symbol = symbol
         self.style = style
         self.size = size
         self.iconURL = iconURL
+        self.localIconName = localIconName
     }
 
     init(app: AppItem, size: Size = .medium) {
@@ -33,6 +50,7 @@ struct AppIconView: View {
         self.style = app.iconStyle
         self.size = size.rawValue
         self.iconURL = app.iconURL
+        self.localIconName = app.localIconName
     }
 
     init(app: AppItem, size: CGFloat) {
@@ -40,6 +58,7 @@ struct AppIconView: View {
         self.style = app.iconStyle
         self.size = size
         self.iconURL = app.iconURL
+        self.localIconName = app.localIconName
     }
 
     /// Exact Apple iOS app icon squircle proportion (`size * 0.2237`).
@@ -47,9 +66,22 @@ struct AppIconView: View {
         size * 0.2237
     }
 
+    private var resolvedLocalUIImage: UIImage? {
+        guard let localIconName, !localIconName.isEmpty else { return nil }
+        return UIImage(named: localIconName)
+    }
+
     var body: some View {
         Group {
-            if let iconURL {
+            if let localImage = resolvedLocalUIImage {
+                Color.clear
+                    .overlay {
+                        Image(uiImage: localImage)
+                            .resizable()
+                            .scaledToFill()
+                    }
+                    .clipped()
+            } else if let iconURL {
                 CachedAsyncImage(
                     url: iconURL,
                     contentMode: .fill,

@@ -102,7 +102,7 @@ struct ArcadeView: View {
             .padding(.top, AppStoreSpacing.xs)
             .padding(.bottom, AppStoreSpacing.xl)
         }
-        .scrollEdgeEffectStyle(.soft, for: .all)
+        .appStoreSoftScrollEdge()
         .background(AppStoreColors.background)
         .toolbarVisibility(.hidden, for: .navigationBar)
         .refreshable {
@@ -116,7 +116,12 @@ struct ArcadeView: View {
         .alert("Apple Arcade", isPresented: $isShowingTrialAlert) {
             Button("OK", role: .cancel) {}
         } message: {
-            Text("Start your 1-month free trial to enjoy 200+ ad-free games across iPhone, iPad, Mac, and Apple TV.")
+            Text(
+                L10n.text(
+                    vi: "Bắt đầu dùng thử miễn phí 1 tháng để chơi hơn 200 tựa game không quảng cáo trên iPhone, iPad, Mac và Apple TV.",
+                    en: "Start your 1-month free trial to enjoy 200+ ad-free games across iPhone, iPad, Mac, and Apple TV."
+                )
+            )
         }
     }
 
@@ -169,11 +174,11 @@ struct ArcadeView: View {
                         .foregroundStyle(.white.opacity(0.9))
                 }
 
-                Text("Hơn 200 trò chơi cực vui.")
+                Text(L10n.text(vi: "Hơn 200 trò chơi cực vui.", en: "200+ incredibly fun games."))
                     .appStoreTypography(.editorialTitle)
                     .foregroundStyle(.white)
 
-                Text("Không quảng cáo. Không mua in-app.")
+                Text(L10n.text(vi: "Không quảng cáo. Không mua in-app.", en: "No ads. No in-app purchases."))
                     .font(.system(size: 16, weight: .medium))
                     .foregroundStyle(.white.opacity(0.84))
 
@@ -181,16 +186,16 @@ struct ArcadeView: View {
                     Button {
                         isShowingTrialAlert = true
                     } label: {
-                        Text("Dùng thử miễn phí")
+                        Text(L10n.text(vi: "Chấp nhận ưu đãi", en: "Accept Free Trial"))
                             .font(.system(size: 15, weight: .bold))
-                            .foregroundStyle(.black)
+                            .foregroundStyle(.white)
                             .padding(.horizontal, AppStoreSpacing.lg)
                             .padding(.vertical, 9)
-                            .background(.white, in: Capsule())
+                            .background(AppStoreColors.accent, in: Capsule())
                     }
                     .buttonStyle(.plain)
 
-                    Text("Miễn phí 1 tháng, sau đó 179.000đ/tháng")
+                    Text(L10n.text(vi: "Miễn phí 1 tháng, sau đó là 179.000 đ/tháng.", en: "1 month free, then $6.99/month."))
                         .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(.white.opacity(0.75))
                 }

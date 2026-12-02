@@ -65,7 +65,7 @@ struct AppRowView: View {
                 GetButton(
                     app: app,
                     style: buttonStyle,
-                    showIAPCaption: showIAPCaption
+                    showIAPCaption: app.isArcade ? false : showIAPCaption
                 )
                 .layoutPriority(1)
             }
@@ -96,6 +96,13 @@ struct AppRowView: View {
                 }
 
                 VStack(alignment: .leading, spacing: 2) {
+                    if app.isArcade {
+                        Text("Apple Arcade")
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(secondaryTextColor)
+                            .lineLimit(1)
+                    }
+
                     Text(app.name)
                         .appStoreTypography(.appTitle)
                         .foregroundStyle(primaryTextColor)

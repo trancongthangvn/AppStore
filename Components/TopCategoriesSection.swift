@@ -6,23 +6,27 @@ struct TopCategoriesSection: View {
     let title: String
     let categories: [AppCategoryItem]
     var onSelectCategory: ((AppCategoryItem) -> Void)? = nil
+    var onSeeAllCategories: (() -> Void)? = nil
 
     init(
         title: String = "Top Categories",
         categories: [AppCategoryItem],
-        onSelectCategory: ((AppCategoryItem) -> Void)? = nil
+        onSelectCategory: ((AppCategoryItem) -> Void)? = nil,
+        onSeeAllCategories: (() -> Void)? = nil
     ) {
         self.title = title
         self.categories = categories
         self.onSelectCategory = onSelectCategory
+        self.onSeeAllCategories = onSeeAllCategories
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: AppStoreSpacing.sm) {
             SectionHeaderView(
                 title: title,
-                actionTitle: nil,
-                showTopDivider: true
+                actionTitle: onSeeAllCategories != nil ? L10n.text(vi: "Xem tất cả", en: "See All") : nil,
+                showTopDivider: true,
+                onAction: onSeeAllCategories
             )
 
             VStack(spacing: 0) {

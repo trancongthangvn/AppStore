@@ -3,7 +3,7 @@ import UIKit
 
 /// Reusable gradient themes used across app icons, editorial hero cards,
 /// featured banners, and mock screenshots without requiring external image assets.
-enum AppColorTheme: String, CaseIterable, Hashable, Sendable {
+enum AppColorTheme: String, CaseIterable, Hashable, Codable, Sendable {
     case ocean
     case sunset
     case indigo

@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// Horizontal snapping spotlight carousel where each card pairs an `AppRowView` header
 /// (with isolated `GetButton`) above a 3-column strip of real `CachedAsyncImage` screenshots.
@@ -71,9 +72,29 @@ private struct ScreenshotSpotlightCard: View {
         )
     }
 
+    private var validLocalScreenshots: [UIImage] {
+        app.localScreenshotNames.compactMap { name in
+            guard !name.isEmpty else { return nil }
+            return UIImage(named: name)
+        }
+    }
+
     private var screenshotsRow: some View {
         HStack(spacing: AppStoreSpacing.xs) {
-            if !app.screenshotURLs.isEmpty {
+            if !validLocalScreenshots.isEmpty {
+                ForEach(Array(validLocalScreenshots.prefix(3).enumerated()), id: \.offset) { _, uiImage in
+                    Color.clear
+                        .overlay {
+                            Image(uiImage: uiImage)
+                                .resizable()
+                                .scaledToFill()
+                        }
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 184)
+                        .clipped()
+                        .hairlineSquircle(10, borderColor: Color.primary.opacity(0.1), lineWidth: 0.5)
+                }
+            } else if !app.screenshotURLs.isEmpty {
                 ForEach(Array(app.screenshotURLs.prefix(3).enumerated()), id: \.offset) { _, url in
                     CachedAsyncImage(
                         url: url,

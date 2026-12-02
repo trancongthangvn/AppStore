@@ -14,7 +14,7 @@ struct AppMetricsStripView: View {
                 HStack(alignment: .center, spacing: 0) {
                     // 1. Ratings
                     metricCell(
-                        eyebrow: "\(app.ratingCountText) RATINGS",
+                        eyebrow: L10n.text(vi: "\(app.ratingCountText) XẾP HẠNG", en: "\(app.ratingCountText) RATINGS"),
                         footer: nil
                     ) {
                         VStack(spacing: 3) {
@@ -29,7 +29,10 @@ struct AppMetricsStripView: View {
                     verticalDivider
 
                     // 2. Age Rating
-                    metricCell(eyebrow: "AGE", footer: "Years Old") {
+                    metricCell(
+                        eyebrow: L10n.text(vi: "TUỔI", en: "AGE"),
+                        footer: L10n.text(vi: "Tuổi", en: "Years Old")
+                    ) {
                         Text(app.ageRating)
                             .font(.system(size: 21, weight: .bold, design: .rounded))
                             .foregroundStyle(AppStoreColors.secondaryText)
@@ -39,7 +42,10 @@ struct AppMetricsStripView: View {
                     if let rank = app.chartRank {
                         verticalDivider
 
-                        metricCell(eyebrow: "CHART", footer: app.category) {
+                        metricCell(
+                            eyebrow: L10n.text(vi: "BẢNG XẾP HẠNG", en: "CHART"),
+                            footer: app.category
+                        ) {
                             Text("#\(rank)")
                                 .font(.system(size: 21, weight: .bold, design: .rounded))
                                 .foregroundStyle(AppStoreColors.secondaryText)
@@ -49,7 +55,10 @@ struct AppMetricsStripView: View {
                     verticalDivider
 
                     // 4. Developer
-                    metricCell(eyebrow: "DEVELOPER", footer: app.developer) {
+                    metricCell(
+                        eyebrow: L10n.text(vi: "NHÀ PHÁT TRIỂN", en: "DEVELOPER"),
+                        footer: app.developer
+                    ) {
                         Image(systemName: "person.crop.square")
                             .font(.system(size: 21, weight: .medium))
                             .foregroundStyle(AppStoreColors.secondaryText)
@@ -59,8 +68,10 @@ struct AppMetricsStripView: View {
 
                     // 5. Language
                     metricCell(
-                        eyebrow: "LANGUAGE",
-                        footer: app.languageText.hasPrefix("+") ? "English" : "Primary"
+                        eyebrow: L10n.text(vi: "NGÔN NGỮ", en: "LANGUAGE"),
+                        footer: app.languageText.hasPrefix("+")
+                            ? L10n.text(vi: "Tiếng Việt", en: "English")
+                            : L10n.text(vi: "Chính", en: "Primary")
                     ) {
                         Text(app.languageText)
                             .font(.system(size: 19, weight: .bold, design: .rounded))
@@ -71,7 +82,10 @@ struct AppMetricsStripView: View {
                     verticalDivider
 
                     // 6. Size
-                    metricCell(eyebrow: "SIZE", footer: "Download") {
+                    metricCell(
+                        eyebrow: L10n.text(vi: "KÍCH CỠ", en: "SIZE"),
+                        footer: L10n.text(vi: "Tải về", en: "Download")
+                    ) {
                         Text(app.sizeText)
                             .font(.system(size: 18, weight: .bold, design: .rounded))
                             .foregroundStyle(AppStoreColors.secondaryText)

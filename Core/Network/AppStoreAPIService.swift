@@ -1,8 +1,29 @@
 import Foundation
 
+// MARK: - ChartFeedType
+
+/// Official Apple App Store RSS chart feed types supporting Top Free, Top Paid, and Top Grossing.
+enum ChartFeedType: String, CaseIterable, Hashable, Sendable {
+    case topFree = "topfreeapplications"
+    case topPaid = "toppaidapplications"
+    case topGrossing = "topgrossingapplications"
+
+    /// Corresponding path slug on `rss.applemarketingtools.com`, when supported.
+    var marketingToolsSlug: String? {
+        switch self {
+        case .topFree: "top-free"
+        case .topPaid: "top-paid"
+        case .topGrossing: nil
+        }
+    }
+}
+
+// MARK: - AppStoreAPIService
+
 /// Thread-safe `actor` wrapping Apple's official public RSS & iTunes Lookup/Search APIs.
-/// Implements a 2-step batched fetch strategy (RSS IDs -> single Lookup of up to 25 IDs)
-/// plus an in-memory TTL cache to respect Apple's ~20 req/min rate limit.
+/// Supports Top 100 global & per-genre charts across all 40 VN App Store categories,
+/// 50-ID batched lookups preserving exact RSS rank order, and a 30-minute Memory + Disk
+/// response cache with in-flight request deduplication (`APICacheManager`).
 actor AppStoreAPIService {
     enum ChartKind: String, Sendable {
         case topFreeApps
@@ -10,29 +31,17 @@ actor AppStoreAPIService {
         case topFreeGames
         case topPaidGames
 
-        func rssURL(country: String) -> URL? {
-            let cc = country.lowercased()
+        var feedType: ChartFeedType {
             switch self {
-            case .topFreeApps:
-                return URL(string: "https://itunes.apple.com/\(cc)/rss/topfreeapplications/limit=25/json")
-            case .topPaidApps:
-                return URL(string: "https://itunes.apple.com/\(cc)/rss/toppaidapplications/limit=25/json")
-            case .topFreeGames:
-                return URL(string: "https://itunes.apple.com/\(cc)/rss/topfreeapplications/limit=25/genre=6014/json")
-            case .topPaidGames:
-                return URL(string: "https://itunes.apple.com/\(cc)/rss/toppaidapplications/limit=25/genre=6014/json")
+            case .topFreeApps, .topFreeGames: .topFree
+            case .topPaidApps, .topPaidGames: .topPaid
             }
         }
 
-        func marketingToolsRSSURL(country: String) -> URL? {
-            let cc = country.lowercased()
+        var genreId: Int? {
             switch self {
-            case .topFreeApps:
-                return URL(string: "https://rss.applemarketingtools.com/api/v2/\(cc)/apps/top-free/25/apps.json")
-            case .topPaidApps:
-                return URL(string: "https://rss.applemarketingtools.com/api/v2/\(cc)/apps/top-paid/25/apps.json")
-            case .topFreeGames, .topPaidGames:
-                return nil
+            case .topFreeApps, .topPaidApps: nil
+            case .topFreeGames, .topPaidGames: AppleGenreCatalog.gamesRootGenreId
             }
         }
 
@@ -58,31 +67,167 @@ actor AppStoreAPIService {
         }
     }
 
-    private struct CacheEntry {
-        let items: [AppItem]
-        let timestamp: Date
-    }
+    /// Apple iTunes Lookup API safe batch size per HTTP request.
+    private static let lookupBatchSize = 50
 
     private let session: URLSession
     private let defaultCountry: String
-    private let cacheTTL: TimeInterval
-
-    private var chartCache: [String: CacheEntry] = [:]
-    private var genreCache: [String: CacheEntry] = [:]
-    private var idLookupCache: [String: CacheEntry] = [:]
-    private var searchCache: [String: CacheEntry] = [:]
+    private let cacheManager: APICacheManager
 
     init(
         session: URLSession = .shared,
         country: String = "vn",
-        cacheTTL: TimeInterval = 300 // 5 minutes
+        cacheManager: APICacheManager = .shared
     ) {
         self.session = session
         self.defaultCountry = country.lowercased()
-        self.cacheTTL = cacheTTL
+        self.cacheManager = cacheManager
     }
 
-    // MARK: - 1. Two-Step Top Chart Fetching (RSS -> Single Batched Lookup)
+    // MARK: - 1. Global Top Charts (Top Free / Top Paid / Top Grossing, up to Top 100)
+
+    /// Fetches the global storefront chart (up to Top 100) with 30-minute Memory + Disk caching
+    /// and in-flight deduplication.
+    /// - Prioritizes `rss.applemarketingtools.com/api/v2/<country>/apps/...` for `.topFree` / `.topPaid`.
+    /// - Uses `itunes.apple.com/<country>/rss/topgrossingapplications/...` for `.topGrossing`.
+    func fetchGlobalChart(
+        type: ChartFeedType,
+        limit: Int = 100,
+        country: String = "vn"
+    ) async throws -> [AppItem] {
+        let resolvedCountry = country.lowercased()
+        let clampedLimit = min(max(limit, 1), 100)
+        let cacheKey = APICacheKey(
+            feedType: "global_\(type.rawValue)",
+            genreId: nil,
+            country: resolvedCountry,
+            limit: clampedLimit
+        )
+
+        return try await cacheManager.cachedOrFetch(for: cacheKey) { [self] in
+            let orderedTrackIds = try await self.fetchGlobalChartTrackIds(
+                type: type,
+                limit: clampedLimit,
+                country: resolvedCountry
+            )
+            guard !orderedTrackIds.isEmpty else { return [] }
+
+            let lookedUp = try await self.lookupAppsBatched(
+                trackIds: orderedTrackIds,
+                country: resolvedCountry
+            )
+
+            // Assign exact chart ranks (1...N) preserving RSS order
+            return lookedUp.enumerated().map { index, item in
+                item.withChartRank(index + 1)
+            }
+        }
+    }
+
+    // MARK: - 2. Per-Genre Top Charts (All 24 App Genres & 16 Game Subgenres, up to Top 100)
+
+    /// Fetches up to Top 100 apps/games for a specific Apple `genreId` (e.g., `6015` Finance,
+    /// `7001` Action Games) preserving the exact rank order returned by Apple's RSS feed.
+    func fetchGenreChart(
+        genreId: Int,
+        type: ChartFeedType = .topFree,
+        limit: Int = 100,
+        country: String = "vn"
+    ) async throws -> [AppItem] {
+        let resolvedCountry = country.lowercased()
+        let clampedLimit = min(max(limit, 1), 100)
+        let cacheKey = APICacheKey(
+            feedType: type.rawValue,
+            genreId: genreId,
+            country: resolvedCountry,
+            limit: clampedLimit
+        )
+
+        return try await cacheManager.cachedOrFetch(for: cacheKey) { [self] in
+            guard let rssURL = URL(
+                string: "https://itunes.apple.com/\(resolvedCountry)/rss/\(type.rawValue)/limit=\(clampedLimit)/genre=\(genreId)/json"
+            ) else {
+                throw APIError.invalidURL
+            }
+
+            let rssData = try await self.fetchData(from: rssURL)
+            let decodedRSS = try JSONDecoder().decode(ITunesRSSResponse.self, from: rssData)
+            let orderedTrackIds = (decodedRSS.feed?.entry?.elements ?? [])
+                .compactMap { $0.id?.attributes?.imID }
+                .compactMap(Int.init)
+            guard !orderedTrackIds.isEmpty else { return [] }
+
+            let forcedSection: AppSectionType? = AppleGenreCatalog.isGameGenre(genreId) ? .game : nil
+            let lookedUp = try await self.lookupAppsBatched(
+                trackIds: orderedTrackIds,
+                country: resolvedCountry,
+                forcedSectionType: forcedSection
+            )
+
+            return lookedUp.enumerated().map { index, item in
+                item.withChartRank(index + 1)
+            }
+        }
+    }
+
+    // MARK: - 3. Batched Lookup (Chunks of Max 50 IDs, Preserving Exact Input Order)
+
+    /// Looks up full App Store metadata for an arbitrarily large array of `trackIds`.
+    /// Automatically splits `trackIds` into chunks of at most 50 IDs per request calling
+    /// `https://itunes.apple.com/lookup?id=...&country=<country>&lang=vi_vn`, then reassembles
+    /// the resulting `[AppItem]` in the exact original order of `trackIds`.
+    func lookupAppsBatched(
+        trackIds: [Int],
+        country: String = "vn"
+    ) async throws -> [AppItem] {
+        try await lookupAppsBatched(
+            trackIds: trackIds,
+            country: country,
+            forcedSectionType: nil
+        )
+    }
+
+    private func lookupAppsBatched(
+        trackIds: [Int],
+        country: String,
+        forcedSectionType: AppSectionType?
+    ) async throws -> [AppItem] {
+        // Deduplicate while strictly preserving original caller order
+        var seen = Set<Int>()
+        let uniqueOrderedIDs = trackIds.filter { seen.insert($0).inserted }
+        guard !uniqueOrderedIDs.isEmpty else { return [] }
+
+        let resolvedCountry = country.lowercased()
+        let lang = languageCode(for: resolvedCountry)
+
+        // Split into chunks of at most 50 IDs per request
+        var dtoByTrackID: [Int: ITunesAppDTO] = [:]
+        dtoByTrackID.reserveCapacity(uniqueOrderedIDs.count)
+
+        var startIndex = 0
+        while startIndex < uniqueOrderedIDs.count {
+            let endIndex = min(startIndex + Self.lookupBatchSize, uniqueOrderedIDs.count)
+            let chunk = Array(uniqueOrderedIDs[startIndex..<endIndex])
+            let chunkDTOs = try await performSingleLookupChunk(
+                ids: chunk,
+                country: resolvedCountry,
+                lang: lang
+            )
+            for dto in chunkDTOs {
+                if let id = dto.trackId, dtoByTrackID[id] == nil {
+                    dtoByTrackID[id] = dto
+                }
+            }
+            startIndex = endIndex
+        }
+
+        // Reassemble strictly in the original order of `trackIds`
+        return uniqueOrderedIDs.compactMap { id in
+            dtoByTrackID[id]?.toAppItem(rank: nil, forcedSectionType: forcedSectionType)
+        }
+    }
+
+    // MARK: - 4. Backward-Compatible Storefront Helpers
 
     func fetchTopChart(
         _ kind: ChartKind,
@@ -90,81 +235,66 @@ actor AppStoreAPIService {
         maxItems: Int = 18
     ) async throws -> [AppItem] {
         let resolvedCountry = (country ?? defaultCountry).lowercased()
-        let cacheKey = "\(resolvedCountry)::\(kind.rawValue)::\(maxItems)"
+        let requestLimit = min(max(maxItems * 2, 25), 100)
 
-        if let cached = chartCache[cacheKey], Date().timeIntervalSince(cached.timestamp) < cacheTTL {
-            return cached.items
+        let rawItems: [AppItem]
+        if let genreId = kind.genreId {
+            rawItems = try await fetchGenreChart(
+                genreId: genreId,
+                type: kind.feedType,
+                limit: requestLimit,
+                country: resolvedCountry
+            )
+        } else {
+            rawItems = try await fetchGlobalChart(
+                type: kind.feedType,
+                limit: requestLimit,
+                country: resolvedCountry
+            )
         }
 
-        // Step 1: Fetch ordered App IDs from Apple RSS (max 25 IDs)
-        let orderedIDs = try await fetchChartIDs(kind: kind, country: resolvedCountry)
-        let batchIDs = Array(orderedIDs.prefix(25))
-        guard !batchIDs.isEmpty else { return [] }
-
-        // Step 2: Single batched Lookup request for up to 25 IDs
-        let dtos = try await performBatchedLookup(ids: batchIDs, country: resolvedCountry)
-        let dtoByTrackID = Dictionary(
-            dtos.compactMap { dto -> (Int, ITunesAppDTO)? in
-                guard let id = dto.trackId else { return nil }
-                return (id, dto)
-            },
-            uniquingKeysWith: { first, _ in first }
-        )
-
-        var mapped: [AppItem] = []
-        var rank = 1
-
-        for rawID in batchIDs {
-            guard let trackID = Int(rawID), let dto = dtoByTrackID[trackID] else { continue }
-
-            // Keep Apps charts focused on apps and Games charts focused on games
-            if kind.sectionType == .app && dto.isGame { continue }
-            if kind.sectionType == .game && !dto.isGame { continue }
-
-            if let item = dto.toAppItem(rank: rank, forcedSectionType: kind.sectionType) {
-                mapped.append(item)
-                rank += 1
-                if mapped.count >= maxItems { break }
-            }
+        // Keep Apps charts focused on apps and Games charts focused on games
+        let filtered = rawItems.filter { item in
+            kind.sectionType == .app ? item.sectionType == .app : item.sectionType == .game
         }
 
-        chartCache[cacheKey] = CacheEntry(items: mapped, timestamp: Date())
-        return mapped
+        return Array(filtered.prefix(maxItems)).enumerated().map { index, item in
+            item.withChartRank(index + 1)
+        }
     }
-
-    // MARK: - 2. Batch Lookup by Specific App IDs (Today & Featured Banners)
 
     func fetchApps(byIds ids: [Int], country: String? = nil) async throws -> [AppItem] {
         let resolvedCountry = (country ?? defaultCountry).lowercased()
-        let limitedIDs = Array(ids.prefix(25))
-        guard !limitedIDs.isEmpty else { return [] }
+        guard !ids.isEmpty else { return [] }
 
-        let idStrings = limitedIDs.map(String.init)
-        let cacheKey = "\(resolvedCountry)::ids::\(idStrings.joined(separator: ","))"
-
-        if let cached = idLookupCache[cacheKey], Date().timeIntervalSince(cached.timestamp) < cacheTTL {
-            return cached.items
-        }
-
-        let dtos = try await performBatchedLookup(ids: idStrings, country: resolvedCountry)
-        let dtoByTrackID = Dictionary(
-            dtos.compactMap { dto -> (Int, ITunesAppDTO)? in
-                guard let id = dto.trackId else { return nil }
-                return (id, dto)
-            },
-            uniquingKeysWith: { first, _ in first }
+        let idSignature = ids.map(String.init).joined(separator: "-")
+        let cacheKey = APICacheKey(
+            feedType: "lookup_\(idSignature)",
+            genreId: nil,
+            country: resolvedCountry,
+            limit: ids.count
         )
 
-        // Preserve caller's requested ID order
-        let orderedItems = limitedIDs.compactMap { id -> AppItem? in
-            dtoByTrackID[id]?.toAppItem(rank: nil, forcedSectionType: nil)
+        return try await cacheManager.cachedOrFetch(for: cacheKey) { [self] in
+            try await self.lookupAppsBatched(trackIds: ids, country: resolvedCountry)
         }
-
-        idLookupCache[cacheKey] = CacheEntry(items: orderedItems, timestamp: Date())
-        return orderedItems
     }
 
-    // MARK: - 3. Live App Store Search
+    func fetchTopByGenre(
+        genreId: Int,
+        isPaid: Bool = false,
+        limit: Int = 15,
+        country: String? = nil
+    ) async throws -> [AppItem] {
+        try await fetchGenreChart(
+            genreId: genreId,
+            type: isPaid ? .topPaid : .topFree,
+            limit: limit,
+            country: country ?? defaultCountry
+        )
+    }
+
+    // MARK: - 5. Live App Store Search & Editorial Topic Feeds
 
     func searchApps(
         query: String,
@@ -175,90 +305,33 @@ actor AppStoreAPIService {
         guard !trimmed.isEmpty else { return [] }
 
         let resolvedCountry = (country ?? defaultCountry).lowercased()
-        let cacheKey = "\(resolvedCountry)::search::\(trimmed.lowercased())::\(limit)"
-
-        if let cached = searchCache[cacheKey], Date().timeIntervalSince(cached.timestamp) < cacheTTL {
-            return cached.items
-        }
-
-        var components = URLComponents(string: "https://itunes.apple.com/search")
-        components?.queryItems = [
-            URLQueryItem(name: "term", value: trimmed),
-            URLQueryItem(name: "country", value: resolvedCountry),
-            URLQueryItem(name: "lang", value: languageCode(for: resolvedCountry)),
-            URLQueryItem(name: "entity", value: "software"),
-            URLQueryItem(name: "limit", value: "\(limit)")
-        ]
-
-        guard let url = components?.url else { throw APIError.invalidURL }
-
-        let data = try await fetchData(from: url)
-        let decoded = try JSONDecoder().decode(ITunesLookupResponse.self, from: data)
-        let items = (decoded.results?.elements ?? []).compactMap {
-            $0.toAppItem(rank: nil, forcedSectionType: nil)
-        }
-
-        searchCache[cacheKey] = CacheEntry(items: items, timestamp: Date())
-        return items
-    }
-
-    // MARK: - 4. Top Charts by Apple Genre ID (RSS -> Single Batched Lookup)
-
-    /// Fetches top free or paid apps for a specific Apple App Store `genreId` (e.g. `6008` Photo & Video,
-    /// `7001` Action Games) using a 2-step RSS + single batched Lookup call with in-memory caching.
-    func fetchTopByGenre(
-        genreId: Int,
-        isPaid: Bool = false,
-        limit: Int = 15,
-        country: String? = nil
-    ) async throws -> [AppItem] {
-        let resolvedCountry = (country ?? defaultCountry).lowercased()
-        let clampedLimit = min(max(limit, 1), 25)
-        let cacheKey = "\(resolvedCountry)::genre::\(genreId)::\(isPaid)::\(clampedLimit)"
-
-        if let cached = genreCache[cacheKey], Date().timeIntervalSince(cached.timestamp) < cacheTTL {
-            return cached.items
-        }
-
-        let feedType = isPaid ? "toppaidapplications" : "topfreeapplications"
-        guard let rssURL = URL(string: "https://itunes.apple.com/\(resolvedCountry)/rss/\(feedType)/limit=\(clampedLimit)/genre=\(genreId)/json") else {
-            throw APIError.invalidURL
-        }
-
-        let rssData = try await fetchData(from: rssURL)
-        let decodedRSS = try JSONDecoder().decode(ITunesRSSResponse.self, from: rssData)
-        let orderedIDs = Array((decodedRSS.feed?.entry?.elements ?? []).compactMap { $0.id?.attributes?.imID }.prefix(25))
-        guard !orderedIDs.isEmpty else { return [] }
-
-        let dtos = try await performBatchedLookup(ids: orderedIDs, country: resolvedCountry)
-        let dtoByTrackID = Dictionary(
-            dtos.compactMap { dto -> (Int, ITunesAppDTO)? in
-                guard let id = dto.trackId else { return nil }
-                return (id, dto)
-            },
-            uniquingKeysWith: { first, _ in first }
+        let cacheKey = APICacheKey(
+            feedType: "search_\(trimmed.lowercased())",
+            genreId: nil,
+            country: resolvedCountry,
+            limit: limit
         )
 
-        let forcedSection: AppSectionType? = (genreId >= 7000 || genreId == 6014) ? .game : nil
-        var mapped: [AppItem] = []
-        var rank = 1
+        return try await cacheManager.cachedOrFetch(for: cacheKey) { [self] in
+            var components = URLComponents(string: "https://itunes.apple.com/search")
+            components?.queryItems = [
+                URLQueryItem(name: "term", value: trimmed),
+                URLQueryItem(name: "country", value: resolvedCountry),
+                URLQueryItem(name: "lang", value: self.languageCode(for: resolvedCountry)),
+                URLQueryItem(name: "entity", value: "software"),
+                URLQueryItem(name: "limit", value: "\(limit)")
+            ]
 
-        for rawID in orderedIDs {
-            guard let trackID = Int(rawID), let dto = dtoByTrackID[trackID] else { continue }
-            if let item = dto.toAppItem(rank: rank, forcedSectionType: forcedSection) {
-                mapped.append(item)
-                rank += 1
+            guard let url = components?.url else { throw APIError.invalidURL }
+
+            let data = try await self.fetchData(from: url)
+            let decoded = try JSONDecoder().decode(ITunesLookupResponse.self, from: data)
+            return (decoded.results?.elements ?? []).compactMap {
+                $0.toAppItem(rank: nil, forcedSectionType: nil)
             }
         }
-
-        genreCache[cacheKey] = CacheEntry(items: mapped, timestamp: Date())
-        return mapped
     }
 
-    // MARK: - 5. Editorial Topic Feed (iTunes Search with Endpoint Caching)
-
-    /// Fetches real apps matching an editorial topic keyword (e.g. `"Photo Editor"`, `"Open World"`)
-    /// with per-(keyword, country) caching to avoid redundant API calls.
     func fetchTopicFeed(
         keyword: String,
         limit: Int = 15,
@@ -267,45 +340,61 @@ actor AppStoreAPIService {
         try await searchApps(query: keyword, country: country, limit: limit)
     }
 
-    /// Clears all in-memory API response caches (used on manual refresh or country switch).
-    func clearCache() {
-        chartCache.removeAll()
-        genreCache.removeAll()
-        idLookupCache.removeAll()
-        searchCache.removeAll()
+    /// Clears both Memory and Disk API response caches (used on manual refresh or country switch).
+    func clearCache() async {
+        await cacheManager.clearAll()
     }
 
     // MARK: - Private Network Helpers
 
-    private func fetchChartIDs(kind: ChartKind, country: String) async throws -> [String] {
-        // Primary: Classic iTunes RSS feed (supports both Apps and Games genre=6014 reliably)
-        if let rssURL = kind.rssURL(country: country) {
+    private func fetchGlobalChartTrackIds(
+        type: ChartFeedType,
+        limit: Int,
+        country: String
+    ) async throws -> [Int] {
+        // Primary for topFree & topPaid: Apple Marketing Tools v2 RSS API
+        if let slug = type.marketingToolsSlug,
+           let marketingURL = URL(
+               string: "https://rss.applemarketingtools.com/api/v2/\(country)/apps/\(slug)/\(limit)/apps.json"
+           ) {
             do {
-                let data = try await fetchData(from: rssURL)
-                let decoded = try JSONDecoder().decode(ITunesRSSResponse.self, from: data)
-                let ids = (decoded.feed?.entry?.elements ?? []).compactMap { $0.id?.attributes?.imID }
-                if !ids.isEmpty { return ids }
+                let data = try await fetchData(from: marketingURL)
+                let decoded = try JSONDecoder().decode(MarketingToolsRSSResponse.self, from: data)
+                let ids = (decoded.feed?.results?.elements ?? [])
+                    .compactMap(\.id)
+                    .compactMap(Int.init)
+                if !ids.isEmpty {
+                    return ids
+                }
             } catch {
-                // Fall through to Marketing Tools RSS if available
+                // Gracefully fall through to classic iTunes RSS feed
             }
         }
 
-        // Secondary: Apple Marketing Tools RSS feed
-        if let marketingURL = kind.marketingToolsRSSURL(country: country) {
-            let data = try await fetchData(from: marketingURL)
-            let decoded = try JSONDecoder().decode(MarketingToolsRSSResponse.self, from: data)
-            return (decoded.feed?.results?.elements ?? []).compactMap(\.id)
+        // Primary for topGrossing & fallback for topFree/topPaid: Classic iTunes RSS feed
+        guard let classicURL = URL(
+            string: "https://itunes.apple.com/\(country)/rss/\(type.rawValue)/limit=\(limit)/json"
+        ) else {
+            throw APIError.invalidURL
         }
 
-        return []
+        let data = try await fetchData(from: classicURL)
+        let decoded = try JSONDecoder().decode(ITunesRSSResponse.self, from: data)
+        return (decoded.feed?.entry?.elements ?? [])
+            .compactMap { $0.id?.attributes?.imID }
+            .compactMap(Int.init)
     }
 
-    private func performBatchedLookup(ids: [String], country: String) async throws -> [ITunesAppDTO] {
+    private func performSingleLookupChunk(
+        ids: [Int],
+        country: String,
+        lang: String
+    ) async throws -> [ITunesAppDTO] {
         var components = URLComponents(string: "https://itunes.apple.com/lookup")
         components?.queryItems = [
-            URLQueryItem(name: "id", value: ids.joined(separator: ",")),
+            URLQueryItem(name: "id", value: ids.map(String.init).joined(separator: ",")),
             URLQueryItem(name: "country", value: country),
-            URLQueryItem(name: "lang", value: languageCode(for: country))
+            URLQueryItem(name: "lang", value: lang)
         ]
 
         guard let url = components?.url else { throw APIError.invalidURL }
@@ -316,7 +405,7 @@ actor AppStoreAPIService {
     }
 
     private func fetchData(from url: URL) async throws -> Data {
-        var request = URLRequest(url: url, cachePolicy: .useProtocolCachePolicy, timeoutInterval: 15)
+        var request = URLRequest(url: url, cachePolicy: .useProtocolCachePolicy, timeoutInterval: 20)
         request.setValue("application/json", forHTTPHeaderField: "Accept")
 
         let (data, response) = try await session.data(for: request)
@@ -326,7 +415,7 @@ actor AppStoreAPIService {
         return data
     }
 
-    private func languageCode(for country: String) -> String {
-        country == "vn" ? "vi_vn" : "en_us"
+    nonisolated private func languageCode(for country: String) -> String {
+        L10n.appleAPILanguageCode
     }
 }

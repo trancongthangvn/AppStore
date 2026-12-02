@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 // MARK: - Button Style Variant
 
@@ -20,21 +21,30 @@ struct GetButton: View {
     let appID: UUID
     let initialState: AppActionState
     let hasInAppPurchases: Bool
+    let isCustomApp: Bool
+    let testFlightURL: URL?
+    let customURLScheme: String?
     let style: GetButtonStyle
     let showIAPCaption: Bool
     let onOpen: (() -> Void)?
 
     @Environment(AppDownloadStore.self) private var downloadStore: AppDownloadStore?
+    @Environment(\.openURL) private var openURL
+    @Environment(\.scenePhase) private var scenePhase
 
     // Local fallback state when rendered in an isolated preview without an injected store
     @State private var fallbackStore = AppDownloadStore()
     @State private var isSpinnerRotating = false
     @State private var startImpactTrigger = 0
+    @State private var isCustomAppInstalled = false
 
     init(
         appID: UUID = UUID(),
         initialState: AppActionState,
         hasInAppPurchases: Bool = false,
+        isCustomApp: Bool = false,
+        testFlightURL: URL? = nil,
+        customURLScheme: String? = nil,
         style: GetButtonStyle = .tinted,
         showIAPCaption: Bool = false,
         onOpen: (() -> Void)? = nil
@@ -42,6 +52,9 @@ struct GetButton: View {
         self.appID = appID
         self.initialState = initialState
         self.hasInAppPurchases = hasInAppPurchases
+        self.isCustomApp = isCustomApp
+        self.testFlightURL = testFlightURL
+        self.customURLScheme = customURLScheme
         self.style = style
         self.showIAPCaption = showIAPCaption
         self.onOpen = onOpen
@@ -56,6 +69,9 @@ struct GetButton: View {
         self.appID = app.id
         self.initialState = app.defaultAction
         self.hasInAppPurchases = app.hasInAppPurchases
+        self.isCustomApp = app.isCustomApp
+        self.testFlightURL = app.testFlightURL
+        self.customURLScheme = app.customURLScheme
         self.style = style
         self.showIAPCaption = showIAPCaption
         self.onOpen = onOpen
@@ -65,8 +81,20 @@ struct GetButton: View {
         downloadStore ?? fallbackStore
     }
 
+    private var resolvedCustomSchemeURL: URL? {
+        guard isCustomApp,
+              let scheme = customURLScheme?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !scheme.isEmpty else {
+            return nil
+        }
+        return URL(string: scheme)
+    }
+
     private var actionState: AppActionState {
-        activeStore.state(for: appID, fallback: initialState)
+        if isCustomApp && isCustomAppInstalled {
+            return .open
+        }
+        return activeStore.state(for: appID, fallback: initialState)
     }
 
     private var isPreparingDownload: Bool {
@@ -85,7 +113,11 @@ struct GetButton: View {
                 .accessibilityLabel(accessibilityLabel)
 
             if shouldShowIAPCaption {
-                Text(style == .onDark ? "Mua in-app" : "Mua\nin-app")
+                Text(
+                    style == .onDark
+                        ? L10n.text(vi: "Mua in-app", en: "In-App Purchases")
+                        : L10n.text(vi: "Mua\nin-app", en: "In-App\nPurchases")
+                )
                     .font(.system(size: style == .onDark ? TodayPixelSpec.iapCaptionFontSize : 8.5, weight: .regular))
                     .lineSpacing(0.5)
                     .multilineTextAlignment(.center)
@@ -96,6 +128,14 @@ struct GetButton: View {
             }
         }
         .fixedSize()
+        .onAppear {
+            refreshCustomAppInstallationStatus()
+        }
+        .onChange(of: scenePhase) { _, newPhase in
+            if newPhase == .active {
+                refreshCustomAppInstallationStatus()
+            }
+        }
     }
 
     @ViewBuilder
@@ -118,13 +158,13 @@ struct GetButton: View {
     private var buttonContent: some View {
         switch actionState {
         case .get:
-            pillLabel("Nhận")
+            pillLabel(L10n.text(vi: "Nhận", en: "Get"))
 
         case .price(let formattedPrice):
             pillLabel(formattedPrice)
 
         case .open:
-            pillLabel("Mở")
+            pillLabel(L10n.text(vi: "Mở", en: "Open"))
 
         case .cloud:
             cloudButton
@@ -281,16 +321,36 @@ struct GetButton: View {
 
     // MARK: - Interaction
 
+    private func refreshCustomAppInstallationStatus() {
+        guard let url = resolvedCustomSchemeURL else {
+            isCustomAppInstalled = false
+            return
+        }
+        isCustomAppInstalled = UIApplication.shared.canOpenURL(url)
+    }
+
     private func handleTap() {
         switch actionState {
         case .get, .price, .cloud:
             startImpactTrigger += 1
-            activeStore.startDownload(for: appID, initialState: initialState)
+            if isCustomApp, let testFlightURL {
+                #if targetEnvironment(simulator)
+                // On Simulator (no TestFlight app), keep simulated download animation for UI testing
+                activeStore.startDownload(for: appID, initialState: initialState)
+                #else
+                openURL(testFlightURL)
+                #endif
+            } else {
+                activeStore.startDownload(for: appID, initialState: initialState)
+            }
         case .downloading:
             startImpactTrigger += 1
             activeStore.cancelDownload(for: appID, initialState: initialState)
         case .open:
             startImpactTrigger += 1
+            if isCustomApp, let url = resolvedCustomSchemeURL, UIApplication.shared.canOpenURL(url) {
+                openURL(url)
+            }
             onOpen?()
         }
     }

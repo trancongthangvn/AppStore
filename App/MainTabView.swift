@@ -31,7 +31,6 @@ struct MainTabView: View {
             .overlay {
                 AppStoreToastOverlay()
             }
-            .pixelCompareDebugOverlay()
             .sheet(isPresented: $isShowingAccount) {
                 AccountSheetView()
             }
@@ -42,17 +41,18 @@ struct MainTabView: View {
 
     // MARK: - iOS 26 Liquid Glass Tab Bar + Detached Search Role
 
+    @ViewBuilder
     private var tabContent: some View {
-        TabView(selection: $selectedTab) {
-            Tab("Hôm nay", image: "TabTodayCard", value: AppTab.today) {
+        let baseTabView = TabView(selection: $selectedTab) {
+            Tab(L10n.text(vi: "Hôm nay", en: "Today"), image: "TabTodayCard", value: AppTab.today) {
                 todayStack
             }
 
-            Tab("Trò chơi", image: "TabGamesRocket", value: AppTab.games) {
+            Tab(L10n.text(vi: "Trò chơi", en: "Games"), image: "TabGamesRocket", value: AppTab.games) {
                 gamesStack
             }
 
-            Tab("Ứng dụng", systemImage: "square.stack.3d.up.fill", value: AppTab.apps) {
+            Tab(L10n.text(vi: "Ứng dụng", en: "Apps"), systemImage: "square.stack.3d.up.fill", value: AppTab.apps) {
                 appsStack
             }
 
@@ -60,11 +60,16 @@ struct MainTabView: View {
                 arcadeStack
             }
 
-            Tab("Tìm kiếm", systemImage: "magnifyingglass", value: AppTab.search) {
+            Tab(L10n.text(vi: "Tìm kiếm", en: "Search"), systemImage: "magnifyingglass", value: AppTab.search) {
                 searchStack
             }
         }
-        .tabBarMinimizeBehavior(.never)
+
+        if #available(iOS 26.0, *) {
+            baseTabView.tabBarMinimizeBehavior(.never)
+        } else {
+            baseTabView
+        }
     }
 
     // MARK: - Independent Navigation Stacks
@@ -92,6 +97,12 @@ struct MainTabView: View {
                 },
                 onSelectSeeAll: { route in
                     gamesPath.append(route)
+                },
+                onSelectGenre: { genre in
+                    gamesPath.append(genre)
+                },
+                onSelectAllCategories: { route in
+                    gamesPath.append(route)
                 }
             )
             .navigationDestination(for: AppItem.self) { app in
@@ -99,6 +110,12 @@ struct MainTabView: View {
             }
             .navigationDestination(for: SeeAllAppsRoute.self) { route in
                 SeeAllAppsView(route: route)
+            }
+            .navigationDestination(for: AppleGenre.self) { genre in
+                CategoryDetailView(genre: genre)
+            }
+            .navigationDestination(for: AllCategoriesRoute.self) { route in
+                AllCategoriesView(route: route)
             }
         }
     }
@@ -112,6 +129,12 @@ struct MainTabView: View {
                 },
                 onSelectSeeAll: { route in
                     appsPath.append(route)
+                },
+                onSelectGenre: { genre in
+                    appsPath.append(genre)
+                },
+                onSelectAllCategories: { route in
+                    appsPath.append(route)
                 }
             )
             .navigationDestination(for: AppItem.self) { app in
@@ -119,6 +142,12 @@ struct MainTabView: View {
             }
             .navigationDestination(for: SeeAllAppsRoute.self) { route in
                 SeeAllAppsView(route: route)
+            }
+            .navigationDestination(for: AppleGenre.self) { genre in
+                CategoryDetailView(genre: genre)
+            }
+            .navigationDestination(for: AllCategoriesRoute.self) { route in
+                AllCategoriesView(route: route)
             }
         }
     }
@@ -140,6 +169,12 @@ struct MainTabView: View {
             .navigationDestination(for: SeeAllAppsRoute.self) { route in
                 SeeAllAppsView(route: route)
             }
+            .navigationDestination(for: AppleGenre.self) { genre in
+                CategoryDetailView(genre: genre)
+            }
+            .navigationDestination(for: AllCategoriesRoute.self) { route in
+                AllCategoriesView(route: route)
+            }
         }
     }
 
@@ -159,6 +194,12 @@ struct MainTabView: View {
             }
             .navigationDestination(for: SeeAllAppsRoute.self) { route in
                 SeeAllAppsView(route: route)
+            }
+            .navigationDestination(for: AppleGenre.self) { genre in
+                CategoryDetailView(genre: genre)
+            }
+            .navigationDestination(for: AllCategoriesRoute.self) { route in
+                AllCategoriesView(route: route)
             }
         }
     }

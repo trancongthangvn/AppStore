@@ -43,8 +43,10 @@ final class AppStoreDataStore {
 
     private(set) var topFreeApps: [AppItem] = MockData.topFreeApps
     private(set) var topPaidApps: [AppItem] = MockData.topPaidApps
+    private(set) var topGrossingApps: [AppItem] = []
     private(set) var topFreeGames: [AppItem] = MockData.topFreeGames
     private(set) var topPaidGames: [AppItem] = MockData.topPaidGames
+    private(set) var topGrossingGames: [AppItem] = []
     private(set) var arcadeGames: [AppItem] = MockData.arcadeGames
     private(set) var todayEditorials: [EditorialItem] = MockData.todayEditorials
     private(set) var featuredApps: [FeaturedBannerItem] = MockData.appsFeaturedBanners
@@ -76,6 +78,15 @@ final class AppStoreDataStore {
     private var cachedRealAppPool: [AppItem] = []
 
     @ObservationIgnored
+    private var usedAppIDsInApps: Set<UUID> = []
+    @ObservationIgnored
+    private var usedAppIDsInGames: Set<UUID> = []
+    @ObservationIgnored
+    private var usedAppIDsInArcade: Set<UUID> = []
+    @ObservationIgnored
+    private var usedAppIDsInSearch: Set<UUID> = []
+
+    @ObservationIgnored
     private let apiService: AppStoreAPIService
 
     @ObservationIgnored
@@ -91,6 +102,12 @@ final class AppStoreDataStore {
 
     init(apiService: AppStoreAPIService = AppStoreAPIService()) {
         self.apiService = apiService
+        self.topFreeApps = CustomAppOverrideEngine.mergeTopFreeApps(MockData.topFreeApps)
+        self.topPaidApps = CustomAppOverrideEngine.applyGlobalReplacement(to: MockData.topPaidApps)
+        self.topFreeGames = CustomAppOverrideEngine.mergeTopFreeGames(MockData.topFreeGames)
+        self.topPaidGames = CustomAppOverrideEngine.applyGlobalReplacement(to: MockData.topPaidGames)
+        rebuildFeaturedBanners(spotlights: [])
+        rebuildTodayEditorials(spotlights: [])
         rebuildBaseDynamicFeeds()
     }
 
@@ -112,8 +129,39 @@ final class AppStoreDataStore {
 
     var appInAppEvents: [InAppEventItem] {
         guard hasLoadedLiveData, topFreeApps.count >= 4 else { return MockData.appInAppEvents }
-        return MockData.appInAppEvents.enumerated().map { idx, template in
-            let liveApp = topFreeApps[idx % topFreeApps.count]
+        let localizedTemplates: [(badge: String, title: String, timeLabel: String, symbol: String)] = [
+            (
+                L10n.text(vi: "ĐANG DIỄN RA", en: "HAPPENING NOW"),
+                L10n.text(vi: "Cập Nhật Tính Năng Mới", en: "New Feature Update"),
+                L10n.text(vi: "Kết thúc Thứ Sáu", en: "Ends Friday"),
+                "sparkles"
+            ),
+            (
+                L10n.text(vi: "SỰ KIỆN ĐẶC BIỆT", en: "SPECIAL EVENT"),
+                L10n.text(vi: "Ưu Đãi Thành Viên", en: "Member Spotlight"),
+                L10n.text(vi: "Còn 3 ngày", en: "3 days left"),
+                "star.fill"
+            ),
+            (
+                L10n.text(vi: "MÙA MỚI", en: "NEW SEASON"),
+                L10n.text(vi: "Khám Phá Bộ Sưu Tập Mới", en: "Explore New Collection"),
+                L10n.text(vi: "Kết thúc Chủ Nhật", en: "Ends Sunday"),
+                "flame.fill"
+            ),
+            (
+                L10n.text(vi: "CẬP NHẬT LỚN", en: "MAJOR UPDATE"),
+                L10n.text(vi: "Trải Nghiệm Thế Hệ Mới", en: "Next-Gen Experience"),
+                L10n.text(vi: "Đang diễn ra", en: "Live now"),
+                "bolt.fill"
+            )
+        ]
+
+        // Use real non-custom apps from topFreeApps so Events showcase varied live apps
+        let eventCandidates = topFreeApps.filter { !$0.isCustomApp }
+        let pool = eventCandidates.count >= 4 ? eventCandidates : topFreeApps
+
+        return localizedTemplates.enumerated().map { idx, template in
+            let liveApp = pool[idx % pool.count]
             return InAppEventItem(
                 badge: template.badge,
                 title: "\(liveApp.name): \(template.title)",
@@ -128,7 +176,34 @@ final class AppStoreDataStore {
 
     var gameInAppEvents: [InAppEventItem] {
         guard hasLoadedLiveData, topFreeGames.count >= 4 else { return MockData.gameInAppEvents }
-        return MockData.gameInAppEvents.enumerated().map { idx, template in
+        let localizedTemplates: [(badge: String, title: String, timeLabel: String, symbol: String)] = [
+            (
+                L10n.text(vi: "ĐANG DIỄN RA", en: "HAPPENING NOW"),
+                L10n.text(vi: "Sự Kiện Mùa Giải Mới", en: "New Season Event"),
+                L10n.text(vi: "Kết thúc Thứ Sáu", en: "Ends Friday"),
+                "flame.fill"
+            ),
+            (
+                L10n.text(vi: "GIẢI ĐẤU", en: "TOURNAMENT"),
+                L10n.text(vi: "Thử Thách Đấu Trường", en: "Arena Challenge"),
+                L10n.text(vi: "Còn 4 ngày", en: "4 days left"),
+                "trophy.fill"
+            ),
+            (
+                L10n.text(vi: "CẬP NHẬT LỚN", en: "MAJOR UPDATE"),
+                L10n.text(vi: "Bản Đồ & Trang Phục Mới", en: "New Map & Outfits"),
+                L10n.text(vi: "Kết thúc Chủ Nhật", en: "Ends Sunday"),
+                "sparkles"
+            ),
+            (
+                L10n.text(vi: "SỰ KIỆN ĐẶC BIỆT", en: "SPECIAL EVENT"),
+                L10n.text(vi: "Quà Tặng Giới Hạn", en: "Limited-Time Rewards"),
+                L10n.text(vi: "Đang diễn ra", en: "Live now"),
+                "gift.fill"
+            )
+        ]
+
+        return localizedTemplates.enumerated().map { idx, template in
             let liveGame = topFreeGames[idx % topFreeGames.count]
             return InAppEventItem(
                 badge: template.badge,
@@ -158,59 +233,121 @@ final class AppStoreDataStore {
         let currentCountry = countryCode
 
         async let freeAppsResult = fetchSafely {
-            try await self.apiService.fetchTopChart(.topFreeApps, country: currentCountry, maxItems: 12)
+            try await self.apiService.fetchTopChart(.topFreeApps, country: currentCountry, maxItems: 100)
         }
         async let paidAppsResult = fetchSafely {
-            try await self.apiService.fetchTopChart(.topPaidApps, country: currentCountry, maxItems: 9)
+            try await self.apiService.fetchTopChart(.topPaidApps, country: currentCountry, maxItems: 50)
+        }
+        async let grossingAppsResult = fetchSafely {
+            try await self.apiService.fetchGlobalChart(type: .topGrossing, limit: 50, country: currentCountry)
         }
         async let freeGamesResult = fetchSafely {
-            try await self.apiService.fetchTopChart(.topFreeGames, country: currentCountry, maxItems: 12)
+            try await self.apiService.fetchTopChart(.topFreeGames, country: currentCountry, maxItems: 100)
         }
         async let paidGamesResult = fetchSafely {
-            try await self.apiService.fetchTopChart(.topPaidGames, country: currentCountry, maxItems: 9)
+            try await self.apiService.fetchTopChart(.topPaidGames, country: currentCountry, maxItems: 50)
+        }
+        async let grossingGamesResult = fetchSafely {
+            try await self.apiService.fetchGenreChart(
+                genreId: AppleGenreCatalog.gamesRootGenreId,
+                type: .topGrossing,
+                limit: 50,
+                country: currentCountry
+            )
         }
         async let spotlightResult = fetchSafely {
             try await self.apiService.fetchApps(byIds: self.curatedSpotlightIDs, country: currentCountry)
         }
 
-        let (freeApps, paidApps, freeGames, paidGames, spotlightApps) = await (
+        let (freeApps, paidApps, grossingApps, freeGames, paidGames, grossingGames, spotlightApps) = await (
             freeAppsResult,
             paidAppsResult,
+            grossingAppsResult,
             freeGamesResult,
             paidGamesResult,
+            grossingGamesResult,
             spotlightResult
         )
 
         var succeededCount = 0
 
         if let freeApps, !freeApps.isEmpty {
-            topFreeApps = freeApps
-            appendToRealPool(freeApps)
+            topFreeApps = CustomAppOverrideEngine.mergeTopFreeApps(freeApps)
+            appendToRealPool(topFreeApps)
             succeededCount += 1
         }
         if let paidApps, !paidApps.isEmpty {
-            topPaidApps = paidApps
-            appendToRealPool(paidApps)
+            topPaidApps = CustomAppOverrideEngine.applyGlobalReplacement(to: paidApps)
+            appendToRealPool(topPaidApps)
+            succeededCount += 1
+        }
+        if let grossingApps, !grossingApps.isEmpty {
+            topGrossingApps = CustomAppOverrideEngine.applyGlobalReplacement(to: grossingApps)
+            appendToRealPool(topGrossingApps)
             succeededCount += 1
         }
         if let freeGames, !freeGames.isEmpty {
-            topFreeGames = freeGames
-            appendToRealPool(freeGames)
+            topFreeGames = CustomAppOverrideEngine.mergeTopFreeGames(freeGames)
+            appendToRealPool(topFreeGames)
             succeededCount += 1
         }
         if let paidGames, !paidGames.isEmpty {
-            topPaidGames = paidGames
-            appendToRealPool(paidGames)
+            topPaidGames = CustomAppOverrideEngine.applyGlobalReplacement(to: paidGames)
+            appendToRealPool(topPaidGames)
+            succeededCount += 1
+        }
+        if let grossingGames, !grossingGames.isEmpty {
+            topGrossingGames = CustomAppOverrideEngine.mergeGenreChart(
+                grossingGames,
+                genreId: AppleGenreCatalog.gamesRootGenreId
+            )
+            appendToRealPool(topGrossingGames)
             succeededCount += 1
         }
 
-        let resolvedSpotlights = (spotlightApps?.isEmpty == false) ? (spotlightApps ?? []) : []
+        let rawSpotlights = (spotlightApps?.isEmpty == false) ? (spotlightApps ?? []) : []
+        let resolvedSpotlights = CustomAppOverrideEngine.applyGlobalReplacement(to: rawSpotlights)
         if !resolvedSpotlights.isEmpty {
             appendToRealPool(resolvedSpotlights)
             succeededCount += 1
         }
 
         if succeededCount > 0 {
+            // Populate Apple Arcade with real Apple games (real HD icons & screenshots, zero SF Symbol placeholders)
+            let realArcadePool = deduplicated(topPaidGames + Array(topFreeGames.dropFirst(18)))
+            if !realArcadePool.isEmpty {
+                arcadeGames = realArcadePool.prefix(18).map { item in
+                    AppItem(
+                        id: item.id,
+                        trackId: item.trackId,
+                        name: item.name,
+                        subtitle: item.subtitle,
+                        developer: item.developer,
+                        sectionType: .game,
+                        category: item.category,
+                        iconSymbol: item.iconSymbol,
+                        iconStyle: item.iconStyle,
+                        iconURL: item.iconURL,
+                        screenshotURLs: item.screenshotURLs,
+                        storeURL: item.storeURL,
+                        priceValue: 0,
+                        defaultAction: .get,
+                        hasInAppPurchases: false,
+                        isArcade: true,
+                        rating: item.rating,
+                        ratingCountText: item.ratingCountText,
+                        ageRating: item.ageRating,
+                        chartRank: item.chartRank,
+                        sizeText: item.sizeText,
+                        languageText: item.languageText,
+                        version: item.version,
+                        whatsNew: item.whatsNew,
+                        description: item.description,
+                        screenshots: item.screenshots
+                    )
+                }
+            }
+
             rebuildFeaturedBanners(spotlights: resolvedSpotlights)
             rebuildTodayEditorials(spotlights: resolvedSpotlights)
             hasLoadedInitialData = true
@@ -249,8 +386,13 @@ final class AppStoreDataStore {
         let batchSize = 3
         let startIndex = appsPageIndex
         let blueprints = (startIndex..<(startIndex + batchSize)).map { FeedBlueprint.appsBlueprint(at: $0) }
-        let newSections = await resolveSections(from: blueprints, preferredSection: .app)
+        let (newSections, updatedIDs) = await resolveSections(
+            from: blueprints,
+            preferredSection: .app,
+            initialUsedIDs: usedAppIDsInApps
+        )
 
+        usedAppIDsInApps = updatedIDs
         appsSections.append(contentsOf: newSections)
         appsPageIndex += batchSize
     }
@@ -266,8 +408,13 @@ final class AppStoreDataStore {
         let batchSize = 3
         let startIndex = gamesPageIndex
         let blueprints = (startIndex..<(startIndex + batchSize)).map { FeedBlueprint.gamesBlueprint(at: $0) }
-        let newSections = await resolveSections(from: blueprints, preferredSection: .game)
+        let (newSections, updatedIDs) = await resolveSections(
+            from: blueprints,
+            preferredSection: .game,
+            initialUsedIDs: usedAppIDsInGames
+        )
 
+        usedAppIDsInGames = updatedIDs
         gamesSections.append(contentsOf: newSections)
         gamesPageIndex += batchSize
     }
@@ -283,8 +430,13 @@ final class AppStoreDataStore {
         let batchSize = 3
         let startIndex = arcadePageIndex
         let blueprints = (startIndex..<(startIndex + batchSize)).map { FeedBlueprint.arcadeBlueprint(at: $0) }
-        let newSections = await resolveSections(from: blueprints, preferredSection: .game)
+        let (newSections, updatedIDs) = await resolveSections(
+            from: blueprints,
+            preferredSection: .game,
+            initialUsedIDs: usedAppIDsInArcade
+        )
 
+        usedAppIDsInArcade = updatedIDs
         arcadeSections.append(contentsOf: newSections)
         arcadePageIndex += batchSize
     }
@@ -347,24 +499,95 @@ final class AppStoreDataStore {
         let appBP = FeedBlueprint.appsBlueprint(at: index + 4)
         let gameBP = FeedBlueprint.gamesBlueprint(at: index + 4)
 
-        let newSections = await resolveSections(from: [appBP, gameBP], preferredSection: .app)
+        let (newSections, updatedIDs) = await resolveSections(
+            from: [appBP, gameBP],
+            preferredSection: .app,
+            initialUsedIDs: usedAppIDsInSearch
+        )
+        usedAppIDsInSearch = updatedIDs
         searchExploreSections.append(contentsOf: newSections)
         searchExplorePageIndex += 1
     }
 
-    // MARK: - Live Search
+    // MARK: - Live Search & Catalog Fetchers (Routed via CustomAppOverrideEngine)
 
     func searchApps(query: String, limit: Int = 20) async -> [AppItem] {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return [] }
 
         do {
-            let results = try await apiService.searchApps(query: trimmed, country: countryCode, limit: limit)
-            appendToRealPool(results)
-            return results
+            let remoteResults = try await apiService.searchApps(query: trimmed, country: countryCode, limit: limit)
+            let merged = CustomAppOverrideEngine.mergeSearchResults(query: trimmed, remoteResults: remoteResults)
+            appendToRealPool(merged)
+            return merged
         } catch {
-            return offlineSearchFallback(query: trimmed)
+            return CustomAppOverrideEngine.mergeSearchResults(
+                query: trimmed,
+                remoteResults: offlineSearchFallback(query: trimmed)
+            )
         }
+    }
+
+    /// Fetches up to Top 100 apps/games for any of the 40 official VN genres, routed through
+    /// `CustomAppOverrideEngine` (Finance `6015` automatically surfaces all 13 Custom Apps on top).
+    func fetchGenreApps(
+        genreId: Int,
+        type: ChartFeedType = .topFree,
+        limit: Int = 100
+    ) async -> [AppItem] {
+        let currentCountry = countryCode
+        let fetched = await fetchSafely {
+            try await self.apiService.fetchGenreChart(
+                genreId: genreId,
+                type: type,
+                limit: limit,
+                country: currentCountry
+            )
+        }
+        let merged = CustomAppOverrideEngine.mergeGenreChart(fetched ?? [], genreId: genreId)
+        if !merged.isEmpty {
+            appendToRealPool(merged)
+        }
+        return merged
+    }
+
+    /// Fetches up to Top 100 global chart (Top Free, Top Paid, or Top Grossing),
+    /// routed through `CustomAppOverrideEngine`.
+    func fetchGlobalChart(
+        type: ChartFeedType,
+        limit: Int = 100
+    ) async -> [AppItem] {
+        let currentCountry = countryCode
+        let fetched = await fetchSafely {
+            try await self.apiService.fetchGlobalChart(
+                type: type,
+                limit: limit,
+                country: currentCountry
+            )
+        } ?? []
+
+        let merged: [AppItem]
+        switch type {
+        case .topFree:
+            merged = CustomAppOverrideEngine.mergeTopFreeApps(fetched)
+        case .topPaid, .topGrossing:
+            merged = CustomAppOverrideEngine.applyGlobalReplacement(to: fetched)
+        }
+        if !merged.isEmpty {
+            appendToRealPool(merged)
+        }
+        return merged
+    }
+
+    /// Returns related apps ("Có thể bạn cũng thích") strictly routed through `CustomAppOverrideEngine`.
+    func relatedApps(for app: AppItem, limit: Int = 9) -> [AppItem] {
+        let pool = CustomAppOverrideEngine.applyGlobalReplacement(
+            to: cachedRealAppPool + topFreeApps + topFreeGames
+        )
+        return Array(
+            pool.filter { $0.id != app.id && $0.sectionType == app.sectionType }
+                .prefix(limit)
+        )
     }
 
     // MARK: - Dynamic Section Resolution & Fallbacks
@@ -387,71 +610,150 @@ final class AppStoreDataStore {
         gamesPageIndex = 0
         arcadePageIndex = 0
         todayDayOffset = 0
+        usedAppIDsInApps = []
+        usedAppIDsInGames = []
+        usedAppIDsInArcade = []
+        usedAppIDsInSearch = []
 
-        // Base Apps Feed (initial sections before infinite scroll)
-        appsSections = [
-            StoreSection(kind: .categoryPills(MockData.appCategories)),
+        // Non-overlapping Apps partitions backed by all 24 official VN Apple App genres + Top 100 charts
+        let allAppCategoryItems = AppleGenreCatalog.appGenres.map(AppCategoryItem.init(genre:))
+        let favoriteAppsVNSlice = Array(topFreeApps.dropFirst(CustomAppsCatalog.allCustomApps.count).prefix(9))
+        let favoriteAppsVN = favoriteAppsVNSlice.count >= 3 ? favoriteAppsVNSlice : Array(topFreeApps.reversed().prefix(9))
+        usedAppIDsInApps.formUnion(favoriteAppsVN.map(\.id))
+        usedAppIDsInApps.formUnion(topFreeApps.prefix(15).map(\.id))
+
+        var builtAppsSections: [StoreSection] = [
+            StoreSection(kind: .categoryPills(allAppCategoryItems)),
             StoreSection(kind: .featuredBanners(featuredApps)),
-            StoreSection(kind: .rankedShelf(title: "Top Free Apps", subtitle: "Most downloaded", apps: topFreeApps)),
-            StoreSection(kind: .inAppEvents(title: "In-App Events", subtitle: "Happening right now", events: appInAppEvents)),
-            StoreSection(kind: .screenshotSpotlight(title: "Apps to Try Right Now", subtitle: "See them in action", apps: Array(editorsChoiceApps.prefix(5)))),
-            StoreSection(kind: .rankedShelf(title: "Top Paid Apps", subtitle: "Worth every penny", apps: topPaidApps)),
-            StoreSection(kind: .iconTileCarousel(title: "Quick Picks", subtitle: "Essential daily utilities", apps: editorsChoiceApps)),
-            StoreSection(kind: .topCategories(title: "Top Categories", categories: Array(MockData.appCategories.prefix(6))))
+            StoreSection(kind: .rankedShelf(title: L10n.text(vi: "Top Ứng Dụng Miễn Phí", en: "Top Free Apps"), subtitle: nil, apps: topFreeApps)),
+            StoreSection(kind: .compactShelf(title: L10n.text(vi: "Được Yêu Thích Ở Việt Nam", en: "Popular Near You"), subtitle: nil, apps: favoriteAppsVN)),
+            StoreSection(kind: .inAppEvents(title: L10n.text(vi: "Sự Kiện Trong Ứng Dụng", en: "In-App Events"), subtitle: L10n.text(vi: "Đang diễn ra", en: "Happening now"), events: appInAppEvents)),
+            StoreSection(kind: .rankedShelf(title: L10n.text(vi: "Top Ứng Dụng Trả Phí", en: "Top Paid Apps"), subtitle: nil, apps: topPaidApps))
         ]
+        if !topGrossingApps.isEmpty {
+            builtAppsSections.append(
+                StoreSection(kind: .rankedShelf(title: L10n.text(vi: "Top Doanh Thu Cao", en: "Top Grossing"), subtitle: nil, apps: topGrossingApps))
+            )
+        }
+        appsSections = builtAppsSections
 
-        // Base Games Feed
-        gamesSections = [
-            StoreSection(kind: .categoryPills(MockData.gameCategories)),
+        // Non-overlapping Games partitions backed by all 16 official VN Apple Game genres + Top 100 charts
+        let allGameCategoryItems = AppleGenreCatalog.gameGenres.map(AppCategoryItem.init(genre:))
+        let gamesWePlay = Array(topFreeGames.dropFirst(9).prefix(9))
+        let gamesWePlayFallback = gamesWePlay.count >= 3 ? gamesWePlay : Array(topFreeGames.reversed().prefix(9))
+        let arcadePreviewSlice = Array(arcadeGames.prefix(6))
+        usedAppIDsInGames.formUnion(gamesWePlayFallback.map(\.id))
+        usedAppIDsInGames.formUnion(topFreeGames.prefix(9).map(\.id))
+
+        var builtGamesSections: [StoreSection] = [
+            StoreSection(kind: .categoryPills(allGameCategoryItems)),
             StoreSection(kind: .featuredBanners(featuredGames)),
-            StoreSection(kind: .rankedShelf(title: "Top Free Games", subtitle: "Most downloaded", apps: topFreeGames)),
-            StoreSection(kind: .inAppEvents(title: "Events You Might Like", subtitle: "Happening right now", events: gameInAppEvents)),
-            StoreSection(kind: .screenshotSpotlight(title: "Games to Play Today", subtitle: "Console-quality visuals on iPhone", apps: Array(editorsChoiceGames.prefix(5)))),
-            StoreSection(kind: .rankedShelf(title: "Top Paid Games", subtitle: "Worth every penny", apps: topPaidGames)),
-            StoreSection(kind: .iconTileCarousel(title: "Jump Right In", subtitle: "Instant favorites", apps: editorsChoiceGames)),
-            StoreSection(kind: .topCategories(title: "Top Categories", categories: Array(MockData.gameCategories.prefix(6))))
+            StoreSection(kind: .rankedShelf(title: L10n.text(vi: "Top Trò Chơi Miễn Phí", en: "Top Free Games"), subtitle: nil, apps: topFreeGames)),
+            StoreSection(kind: .compactShelf(title: L10n.text(vi: "Game Chúng Tôi Đang Chơi", en: "Games We're Playing"), subtitle: nil, apps: gamesWePlayFallback)),
+            StoreSection(kind: .compactShelf(title: L10n.text(vi: "Dành Cho Bạn Trong Apple Arcade", en: "For You in Apple Arcade"), subtitle: nil, apps: arcadePreviewSlice)),
+            StoreSection(kind: .inAppEvents(title: L10n.text(vi: "Các Sự Kiện Đặc Sắc Trong Game", en: "Events You Might Like"), subtitle: L10n.text(vi: "Đang diễn ra", en: "Happening now"), events: gameInAppEvents)),
+            StoreSection(kind: .rankedShelf(title: L10n.text(vi: "Top Trò Chơi Trả Phí", en: "Top Paid Games"), subtitle: nil, apps: topPaidGames))
         ]
+        if !topGrossingGames.isEmpty {
+            builtGamesSections.append(
+                StoreSection(kind: .rankedShelf(title: L10n.text(vi: "Top Doanh Thu Cao", en: "Top Grossing"), subtitle: nil, apps: topGrossingGames))
+            )
+        }
+        gamesSections = builtGamesSections
 
-        // Base Arcade Feed
+        // Non-overlapping Arcade partitions
+        let halfIndex = max(arcadeGames.count / 2, 1)
+        let arcadePrimary = Array(arcadeGames.prefix(halfIndex))
+        let arcadeSecondary = Array(arcadeGames.dropFirst(halfIndex))
+        usedAppIDsInArcade.formUnion(arcadeGames.map(\.id))
+
         arcadeSections = [
-            StoreSection(kind: .categoryPills(MockData.arcadeCategories)),
-            StoreSection(kind: .featuredBanners(MockData.arcadeFeaturedBanners)),
-            StoreSection(kind: .rankedShelf(title: "Top Arcade Games", subtitle: "Play offline with zero ads", apps: arcadeGames)),
-            StoreSection(kind: .twoRowShelf(title: "New Releases", subtitle: "Fresh exclusives on Arcade", apps: Array(arcadeGames.reversed())))
+            StoreSection(kind: .compactShelf(title: L10n.text(vi: "Không Quảng Cáo Hay Mua In-App", en: "No Ads or In-App Purchases"), subtitle: L10n.text(vi: "Chơi game hay trên App Store", en: "Play great games on the App Store"), apps: arcadePrimary)),
+            StoreSection(kind: .twoRowShelf(title: L10n.text(vi: "Cập Nhật Gần Đây", en: "Recently Updated"), subtitle: L10n.text(vi: "Với nhiều tính năng và sự kiện mới", en: "With new features and events"), apps: arcadeSecondary.isEmpty ? arcadePrimary : arcadeSecondary))
         ]
 
-        // Base Today Feed (Day 0 = Today)
+        // Base Today Feed (Day 0 = Today / Hôm nay)
         todayDays = [
             TodayDayGroup(
                 date: .now,
-                dateTitle: "Today",
+                dateTitle: L10n.text(vi: "Hôm nay", en: "Today"),
                 cards: todayEditorials
             )
         ]
 
-        // Base Search Discovery Feed (below Browse Categories)
+        // Base Search Discovery Feed
         searchExplorePageIndex = 0
-        searchExploreSections = [
-            StoreSection(kind: .iconTileCarousel(title: "Trending Now", subtitle: "Rising fast on the App Store", apps: Array(topFreeApps.prefix(8)))),
-            StoreSection(kind: .twoRowShelf(title: "Editors' Picks", subtitle: "Handpicked apps & games", apps: Array(editorsChoiceApps.prefix(4) + editorsChoiceGames.prefix(4)))),
-            StoreSection(kind: .screenshotSpotlight(title: "Apps with Great Screenshots", subtitle: "Preview before you download", apps: Array(editorsChoiceApps.prefix(4))))
-        ]
+        searchExploreSections = []
     }
 
     private func resolveSections(
         from blueprints: [FeedSectionBlueprint],
-        preferredSection: AppSectionType
-    ) async -> [StoreSection] {
+        preferredSection: AppSectionType,
+        initialUsedIDs: Set<UUID>
+    ) async -> (sections: [StoreSection], updatedUsedIDs: Set<UUID>) {
         var resolved: [StoreSection] = []
+        var usedIDs = initialUsedIDs
 
         for blueprint in blueprints {
-            let apps = await fetchBlueprintApps(blueprint, preferredSection: preferredSection)
+            var apps = await fetchBlueprintApps(blueprint, preferredSection: preferredSection)
             guard !apps.isEmpty else { continue }
-            let section = makeStoreSection(from: blueprint, apps: apps)
+
+            // Mark Arcade items explicitly when generated for Arcade blueprints
+            if blueprint.isArcadeBadge {
+                apps = apps.map { item in
+                    AppItem(
+                        id: item.id,
+                        trackId: item.trackId,
+                        name: item.name,
+                        subtitle: item.subtitle,
+                        developer: item.developer,
+                        sectionType: .game,
+                        category: item.category,
+                        iconSymbol: item.iconSymbol,
+                        iconStyle: item.iconStyle,
+                        iconURL: item.iconURL,
+                        screenshotURLs: item.screenshotURLs,
+                        storeURL: item.storeURL,
+                        priceValue: 0,
+                        defaultAction: .get,
+                        hasInAppPurchases: false,
+                        isArcade: true,
+                        rating: item.rating,
+                        ratingCountText: item.ratingCountText,
+                        ageRating: item.ageRating,
+                        chartRank: item.chartRank,
+                        sizeText: item.sizeText,
+                        languageText: item.languageText,
+                        version: item.version,
+                        whatsNew: item.whatsNew,
+                        description: item.description,
+                        screenshots: item.screenshots
+                    )
+                }
+            }
+
+            // Strictly prioritize apps not yet shown on this tab to eliminate repetitive shelves
+            let unseen = apps.filter { !usedIDs.contains($0.id) }
+            let selectedApps: [AppItem]
+            if unseen.count >= 3 {
+                selectedApps = unseen
+            } else {
+                // Keep unseen first, then pad only if needed
+                let seen = apps.filter { usedIDs.contains($0.id) }
+                selectedApps = unseen + seen.prefix(max(0, 6 - unseen.count))
+            }
+
+            // Sliding dedup window so infinite scroll stays fresh without ever exhausting
+            if usedIDs.count > 60 {
+                usedIDs.removeAll()
+            }
+            usedIDs.formUnion(selectedApps.prefix(9).map(\.id))
+
+            let section = makeStoreSection(from: blueprint, apps: selectedApps)
             resolved.append(section)
         }
 
-        return resolved
+        return (resolved, usedIDs)
     }
 
     private func fetchBlueprintApps(
@@ -479,12 +781,25 @@ final class AppStoreDataStore {
         }
 
         if let fetched, !fetched.isEmpty {
-            appendToRealPool(fetched)
-            return fetched
+            let overridden: [AppItem]
+            switch blueprint.source {
+            case .genre(let id, _):
+                overridden = CustomAppOverrideEngine.mergeGenreChart(fetched, genreId: id)
+            case .topic:
+                overridden = CustomAppOverrideEngine.applyGlobalReplacement(to: fetched)
+            }
+            appendToRealPool(overridden)
+            return overridden
         }
 
         // Rate-limit / offline fallback: slice rotated real apps from cache or MockData so scroll never stalls
-        return fallbackSlice(for: blueprint.title, preferredSection: preferredSection, count: 9)
+        let fallback = fallbackSlice(for: blueprint.title, preferredSection: preferredSection, count: 9)
+        switch blueprint.source {
+        case .genre(let id, _):
+            return CustomAppOverrideEngine.mergeGenreChart(fallback, genreId: id)
+        case .topic:
+            return CustomAppOverrideEngine.applyGlobalReplacement(to: fallback)
+        }
     }
 
     private func makeStoreSection(from blueprint: FeedSectionBlueprint, apps: [AppItem]) -> StoreSection {
@@ -507,7 +822,7 @@ final class AppStoreDataStore {
         case .editorialSpotlight:
             let heroApp = apps[0]
             let editorial = EditorialItem(
-                eyebrow: blueprint.isArcadeBadge ? "ARCADE SPOTLIGHT" : "FEATURED STORY",
+                eyebrow: blueprint.isArcadeBadge ? "APPLE ARCADE" : "BÀI VIẾT NỔI BẬT",
                 title: blueprint.title,
                 subtitle: blueprint.subtitle ?? heroApp.subtitle,
                 style: .appOfTheDay,
@@ -604,11 +919,17 @@ final class AppStoreDataStore {
     private static func formatDayGroupTitle(for date: Date, offsetFromToday: Int) -> String {
         switch offsetFromToday {
         case 0:
-            return "Today"
+            return L10n.text(vi: "Hôm nay", en: "Today")
         case 1:
-            return "Yesterday"
+            return L10n.text(vi: "Hôm qua", en: "Yesterday")
         default:
-            return date.formatted(.dateTime.weekday(.wide).month(.wide).day())
+            return date.formatted(
+                Date.FormatStyle()
+                    .weekday(.wide)
+                    .day()
+                    .month(.wide)
+                    .locale(L10n.activeLocale)
+            )
         }
     }
 
@@ -642,7 +963,13 @@ final class AppStoreDataStore {
     private func rebuildFeaturedBanners(spotlights: [AppItem]) {
         let appCandidates = deduplicated(spotlights.filter { $0.sectionType == .app } + topFreeApps)
         if appCandidates.count >= 5 {
-            let eyebrows = ["EDITOR'S CHOICE", "MAJOR UPDATE", "POPULAR NOW", "ESSENTIAL APP", "TRENDING"]
+            let eyebrows = [
+                L10n.text(vi: "CẬP NHẬT MỚI", en: "NEW UPDATE"),
+                L10n.text(vi: "ĐƯỢC YÊU THÍCH", en: "FAVORITES"),
+                L10n.text(vi: "ỨNG DỤNG NỔI BẬT", en: "FEATURED APP"),
+                L10n.text(vi: "TỪ CÁC BIÊN TẬP VIÊN", en: "EDITORS' CHOICE"),
+                L10n.text(vi: "XU HƯỚNG", en: "TRENDING")
+            ]
             let themes: [AppColorTheme] = [.ocean, .violet, .sunset, .teal, .emerald]
             featuredApps = appCandidates.prefix(5).enumerated().map { index, app in
                 FeaturedBannerItem(
@@ -657,7 +984,13 @@ final class AppStoreDataStore {
 
         let gameCandidates = deduplicated(topFreeGames + topPaidGames)
         if gameCandidates.count >= 5 {
-            let eyebrows = ["TOP GAME #1", "HAPPENING NOW", "FAN FAVORITE", "MOST PLAYED", "CRITICS' PICK"]
+            let eyebrows = [
+                L10n.text(vi: "TỪ CÁC BIÊN TẬP VIÊN", en: "EDITORS' CHOICE"),
+                L10n.text(vi: "CẬP NHẬT MỚI", en: "NEW UPDATE"),
+                L10n.text(vi: "ĐƯỢC YÊU THÍCH", en: "FAVORITES"),
+                L10n.text(vi: "GAME NỔI BẬT", en: "FEATURED GAME"),
+                L10n.text(vi: "SỰ KIỆN ĐẶC SẮC", en: "SPECIAL EVENT")
+            ]
             let themes: [AppColorTheme] = [.indigo, .crimson, .amber, .ocean, .violet]
             featuredGames = gameCandidates.prefix(5).enumerated().map { index, game in
                 FeaturedBannerItem(
@@ -675,21 +1008,28 @@ final class AppStoreDataStore {
         let appPool = deduplicated(spotlights + topFreeApps)
         let gamePool = deduplicated(topFreeGames + topPaidGames)
 
-        guard let appOfTheDay = appPool.first,
+        guard let fallbackHero = appPool.first,
               let gameOfTheDay = gamePool.first,
-              appPool.count >= 4 else {
+              appPool.count >= 5 else {
             return
         }
 
-        let basicsCollection = Array(appPool.prefix(4))
-        let storyGame = gamePool.dropFirst().first ?? gameOfTheDay
-        let trendingCollection = Array(topFreeApps.prefix(4))
+        // Prioritize Custom App pinned to Today Hero (#1 card) via CustomAppOverrideEngine
+        let appOfTheDay = CustomAppOverrideEngine.resolveTodayHero(from: appPool, fallback: fallbackHero)
+        let remainingApps = appPool.filter { $0.id != appOfTheDay.id && $0.trackId != appOfTheDay.trackId }
+        let basicsCollection = Array(remainingApps.prefix(4))
+        let storyGame = gamePool.dropFirst(2).first ?? gameOfTheDay
+        let trendingGamesSlice = Array(gamePool.dropFirst(3).prefix(4))
+        let trendingCollection = trendingGamesSlice.count >= 3 ? trendingGamesSlice : Array(remainingApps.dropFirst(4).prefix(4))
 
         todayEditorials = [
             EditorialItem(
-                eyebrow: "ĐƯỢC YÊU THÍCH",
+                eyebrow: L10n.text(vi: "ĐƯỢC YÊU THÍCH", en: "FAVORITES"),
                 title: appOfTheDay.name,
-                subtitle: "Khám phá trải nghiệm sáng tạo và kết nối nổi bật mỗi ngày cùng \(appOfTheDay.name).",
+                subtitle: L10n.text(
+                    vi: "Khám phá trải nghiệm sáng tạo và kết nối nổi bật mỗi ngày cùng \(appOfTheDay.name).",
+                    en: "Discover standout everyday experiences with \(appOfTheDay.name)."
+                ),
                 style: .appOfTheDay,
                 heroTheme: appOfTheDay.iconStyle,
                 heroSymbol: appOfTheDay.iconSymbol,
@@ -697,19 +1037,28 @@ final class AppStoreDataStore {
                 storyBody: appOfTheDay.description
             ),
             EditorialItem(
-                eyebrow: "ĐƯỢC YÊU THÍCH",
-                title: "Ứng Dụng Thiết Yếu Mỗi Ngày",
-                subtitle: "Bốn ứng dụng dẫn đầu bảng xếp hạng App Store hôm nay.",
+                eyebrow: L10n.text(vi: "ĐƯỢC YÊU THÍCH", en: "FAVORITES"),
+                title: L10n.text(vi: "Ứng Dụng Thiết Yếu Mỗi Ngày", en: "Everyday Essential Apps"),
+                subtitle: L10n.text(
+                    vi: "Bốn ứng dụng dẫn đầu bảng xếp hạng App Store hôm nay.",
+                    en: "Four standout apps topping the App Store charts today."
+                ),
                 style: .collection,
                 heroTheme: .emerald,
                 heroSymbol: "sparkles.rectangle.stack.fill",
                 featuredApps: basicsCollection,
-                storyBody: "Khám phá bốn ứng dụng được người dùng iPhone tin dùng hàng ngày."
+                storyBody: L10n.text(
+                    vi: "Khám phá bốn ứng dụng được người dùng iPhone tin dùng hàng ngày.",
+                    en: "Explore four apps trusted by iPhone users every day."
+                )
             ),
             EditorialItem(
-                eyebrow: "TRÒ CHƠI CỦA NGÀY",
+                eyebrow: L10n.text(vi: "TRÒ CHƠI CỦA NGÀY", en: "GAME OF THE DAY"),
                 title: gameOfTheDay.name,
-                subtitle: "Tham gia ngay những màn đối đầu kịch tính và sự kiện mới nhất.",
+                subtitle: L10n.text(
+                    vi: "Tham gia ngay những màn đối đầu kịch tính và sự kiện mới nhất.",
+                    en: "Jump into thrilling matches and brand-new seasonal events."
+                ),
                 style: .appOfTheDay,
                 heroTheme: gameOfTheDay.iconStyle,
                 heroSymbol: gameOfTheDay.iconSymbol,
@@ -717,9 +1066,12 @@ final class AppStoreDataStore {
                 storyBody: gameOfTheDay.description
             ),
             EditorialItem(
-                eyebrow: "CƠ BẢN CẦN CÓ",
-                title: "Khám Phá \(storyGame.name)",
-                subtitle: "Thế giới trò chơi sống động và những trải nghiệm không thể bỏ lỡ.",
+                eyebrow: L10n.text(vi: "CƠ BẢN CẦN CÓ", en: "THE BASICS"),
+                title: L10n.text(vi: "Khám Phá \(storyGame.name)", en: "Discover \(storyGame.name)"),
+                subtitle: L10n.text(
+                    vi: "Thế giới trò chơi sống động và những trải nghiệm không thể bỏ lỡ.",
+                    en: "A vibrant game world with unforgettable adventures."
+                ),
                 style: .story,
                 heroTheme: storyGame.iconStyle,
                 heroSymbol: storyGame.iconSymbol,
@@ -727,21 +1079,26 @@ final class AppStoreDataStore {
                 storyBody: storyGame.description
             ),
             EditorialItem(
-                eyebrow: "BỘ SƯU TẬP",
-                title: "Game Thú Vị Chúng Tôi Đang Chơi",
-                subtitle: "Các ứng dụng miễn phí được tải nhiều nhất hiện nay.",
+                eyebrow: L10n.text(vi: "BỘ SƯU TẬP", en: "COLLECTION"),
+                title: L10n.text(vi: "Game Thú Vị Chúng Tôi Đang Chơi", en: "Great Games We're Playing"),
+                subtitle: L10n.text(
+                    vi: "Những tựa game được yêu thích nhất trên App Store hôm nay.",
+                    en: "Top-rated games loved by players on the App Store today."
+                ),
                 style: .collection,
                 heroTheme: .sunset,
                 heroSymbol: "heart.fill",
                 featuredApps: trendingCollection,
-                storyBody: "Updated directly from Apple's live App Store charts."
+                storyBody: L10n.text(
+                    vi: "Cập nhật trực tiếp từ bảng xếp hạng App Store.",
+                    en: "Updated directly from live App Store charts."
+                )
             )
         ]
     }
 
     private func deduplicated(_ items: [AppItem]) -> [AppItem] {
-        var seen = Set<UUID>()
-        return items.filter { seen.insert($0.id).inserted }
+        CustomAppOverrideEngine.deduplicated(items)
     }
 
     private func offlineSearchFallback(query: String) -> [AppItem] {

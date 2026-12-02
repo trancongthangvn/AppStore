@@ -100,7 +100,7 @@ struct AppStoreContextMenuModifier: ViewModifier {
                     Button {
                         onOpenDetail()
                     } label: {
-                        Label("Xem ứng dụng", systemImage: "arrow.up.right.square")
+                        Label(L10n.text(vi: "Xem ứng dụng", en: "View App"), systemImage: "arrow.up.right.square")
                     }
                 }
 
@@ -108,17 +108,17 @@ struct AppStoreContextMenuModifier: ViewModifier {
                 ShareLink(
                     item: shareURL,
                     subject: Text(app.name),
-                    message: Text("Xem \(app.name) trên App Store!")
+                    message: Text(L10n.text(vi: "Xem \(app.name) trên App Store!", en: "Check out \(app.name) on the App Store!"))
                 ) {
-                    Label("Chia sẻ ứng dụng", systemImage: "square.and.arrow.up")
+                    Label(L10n.text(vi: "Chia sẻ ứng dụng", en: "Share App"), systemImage: "square.and.arrow.up")
                 }
 
                 // 4. Copy Link + Liquid Glass Toast
                 Button {
                     UIPasteboard.general.string = shareURL.absoluteString
-                    AppStoreToastCenter.shared.show("Đã sao chép liên kết")
+                    AppStoreToastCenter.shared.show(L10n.text(vi: "Đã sao chép liên kết", en: "Link Copied"))
                 } label: {
-                    Label("Sao chép liên kết", systemImage: "doc.on.doc")
+                    Label(L10n.text(vi: "Sao chép liên kết", en: "Copy Link"), systemImage: "doc.on.doc")
                 }
             } preview: {
                 AppContextPreviewCard(app: app)
@@ -188,7 +188,12 @@ private struct AppContextPreviewCard: View {
                             .font(.system(size: 11, weight: .semibold))
                             .foregroundStyle(.orange)
 
-                        Text("\(app.formattedRating) · \(app.ratingCountText) Ratings")
+                        Text(
+                            L10n.text(
+                                vi: "\(app.formattedRating) · \(app.ratingCountText) đánh giá",
+                                en: "\(app.formattedRating) · \(app.ratingCountText) Ratings"
+                            )
+                        )
                             .font(.system(size: 12, weight: .medium))
                             .foregroundStyle(AppStoreColors.secondaryText)
                     }

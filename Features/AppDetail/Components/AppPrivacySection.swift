@@ -20,17 +20,29 @@ struct AppPrivacySection: View {
             return [
                 PrivacyCardModel(
                     id: "not_collected",
-                    title: "Data Not Collected",
-                    subtitle: "The developer does not collect any data from this app.",
+                    title: L10n.text(vi: "Không thu thập dữ liệu", en: "Data Not Collected"),
+                    subtitle: L10n.text(
+                        vi: "Nhà phát triển không thu thập bất kỳ dữ liệu nào từ ứng dụng này.",
+                        en: "The developer does not collect any data from this app."
+                    ),
                     iconSymbol: "hand.raised.fill",
-                    items: ["No Tracking", "On-Device Processing"]
+                    items: [
+                        L10n.text(vi: "Không theo dõi", en: "No Tracking"),
+                        L10n.text(vi: "Xử lý trên thiết bị", en: "On-Device Processing")
+                    ]
                 ),
                 PrivacyCardModel(
                     id: "diagnostics_only",
-                    title: "Data Not Linked to You",
-                    subtitle: "Anonymous crash logs may be used to improve stability.",
+                    title: L10n.text(vi: "Dữ liệu không liên kết với bạn", en: "Data Not Linked to You"),
+                    subtitle: L10n.text(
+                        vi: "Nhật ký sự cố ẩn danh có thể được dùng để cải thiện độ ổn định.",
+                        en: "Anonymous crash logs may be used to improve stability."
+                    ),
                     iconSymbol: "checkmark.shield.fill",
-                    items: ["Diagnostics", "Performance"]
+                    items: [
+                        L10n.text(vi: "Chẩn đoán", en: "Diagnostics"),
+                        L10n.text(vi: "Hiệu năng", en: "Performance")
+                    ]
                 )
             ]
         }
@@ -38,17 +50,30 @@ struct AppPrivacySection: View {
         return [
             PrivacyCardModel(
                 id: "track_you",
-                title: "Data Used to Track You",
-                subtitle: "May be used to track you across apps and websites:",
+                title: L10n.text(vi: "Dữ liệu dùng để theo dõi bạn", en: "Data Used to Track You"),
+                subtitle: L10n.text(
+                    vi: "Có thể được dùng để theo dõi bạn trên các ứng dụng và trang web:",
+                    en: "May be used to track you across apps and websites:"
+                ),
                 iconSymbol: "location.viewfinder",
-                items: ["Usage Data", "Identifiers"]
+                items: [
+                    L10n.text(vi: "Dữ liệu sử dụng", en: "Usage Data"),
+                    L10n.text(vi: "Mã định danh", en: "Identifiers")
+                ]
             ),
             PrivacyCardModel(
                 id: "linked_to_you",
-                title: "Data Linked to You",
-                subtitle: "May be collected and linked to your identity:",
+                title: L10n.text(vi: "Dữ liệu liên kết với bạn", en: "Data Linked to You"),
+                subtitle: L10n.text(
+                    vi: "Có thể được thu thập và liên kết với danh tính của bạn:",
+                    en: "May be collected and linked to your identity:"
+                ),
                 iconSymbol: "person.crop.circle.fill",
-                items: ["Contact Info", "Usage Data", "Diagnostics"]
+                items: [
+                    L10n.text(vi: "Thông tin liên hệ", en: "Contact Info"),
+                    L10n.text(vi: "Dữ liệu sử dụng", en: "Usage Data"),
+                    L10n.text(vi: "Chẩn đoán", en: "Diagnostics")
+                ]
             )
         ]
     }
@@ -58,11 +83,16 @@ struct AppPrivacySection: View {
             Divider()
 
             VStack(alignment: .leading, spacing: AppStoreSpacing.xxs) {
-                Text("Quyền riêng tư của ứng dụng")
+                Text(L10n.text(vi: "Quyền riêng tư của ứng dụng", en: "App Privacy"))
                     .appStoreTypography(.sectionTitle)
                     .foregroundStyle(AppStoreColors.primaryText)
 
-                Text("Nhà phát triển \(app.developer) cho biết phương thức bảo mật của ứng dụng có thể bao gồm việc xử lý dữ liệu như mô tả bên dưới.")
+                Text(
+                    L10n.text(
+                        vi: "Nhà phát triển \(app.developer) cho biết phương thức bảo mật của ứng dụng có thể bao gồm việc xử lý dữ liệu như mô tả bên dưới.",
+                        en: "The developer, \(app.developer), indicated that the app's privacy practices may include handling of data as described below."
+                    )
+                )
                     .font(.system(size: 13))
                     .foregroundStyle(AppStoreColors.secondaryText)
                     .fixedSize(horizontal: false, vertical: true)

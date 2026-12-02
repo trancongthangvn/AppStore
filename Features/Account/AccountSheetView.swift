@@ -134,7 +134,7 @@ struct AccountSheetView: View {
                         }
                     } header: {
                         HStack {
-                            Text("CẬP NHẬT TỰ ĐỘNG SẮP TỚI")
+                            Text(L10n.text(vi: "CẬP NHẬT TỰ ĐỘNG SẮP TỚI", en: "UPCOMING AUTOMATIC UPDATES"))
                                 .font(.system(size: 13, weight: .semibold))
                                 .foregroundStyle(AppStoreColors.secondaryText)
 
@@ -161,7 +161,7 @@ struct AccountSheetView: View {
                             )
                         }
                     } header: {
-                        Text("ĐÃ CẬP NHẬT GẦN ĐÂY")
+                        Text(L10n.text(vi: "ĐÃ CẬP NHẬT GẦN ĐÂY", en: "UPDATED RECENTLY"))
                             .font(.system(size: 13, weight: .semibold))
                             .foregroundStyle(AppStoreColors.secondaryText)
                     }
@@ -171,7 +171,7 @@ struct AccountSheetView: View {
             .refreshable {
                 await dataStore?.refresh()
             }
-            .navigationTitle("Tài khoản")
+            .navigationTitle(L10n.text(vi: "Tài khoản", en: "Account"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -190,7 +190,7 @@ struct AccountSheetView: View {
             ) {
                 Button("OK", role: .cancel) {}
             } message: {
-                Text("Sign in with your Apple Account to continue.")
+                Text(L10n.text(vi: "Đăng nhập bằng Tài khoản Apple để tiếp tục.", en: "Sign in with your Apple Account to continue."))
             }
         }
     }
@@ -234,7 +234,7 @@ struct AccountSheetView: View {
                     Button {
                         activeAlertTitle = "Mở \(app.name)"
                     } label: {
-                        Text("Mở")
+                        Text(L10n.text(vi: "Mở", en: "Open"))
                             .font(.system(size: 15, weight: .bold))
                             .foregroundStyle(AppStoreColors.accent)
                             .padding(.horizontal, 16)
@@ -251,7 +251,7 @@ struct AccountSheetView: View {
                     Button {
                         triggerUpdate(for: app.id)
                     } label: {
-                        Text("Cập nhật")
+                        Text(L10n.text(vi: "Cập nhật", en: "Update"))
                             .font(.system(size: 15, weight: .bold))
                             .foregroundStyle(AppStoreColors.accent)
                             .padding(.horizontal, 14)
@@ -272,7 +272,7 @@ struct AccountSheetView: View {
                         .lineLimit(isExpanded ? nil : 2)
 
                     HStack {
-                        Text("Version \(app.version) · \(app.sizeText)")
+                        Text(L10n.text(vi: "Phiên bản \(app.version) · \(app.sizeText)", en: "Version \(app.version) · \(app.sizeText)"))
                             .font(.system(size: 12, weight: .regular))
                             .foregroundStyle(AppStoreColors.secondaryText)
 
@@ -365,35 +365,45 @@ private struct AccountSettingsDetailView: View {
 
             Section {
                 HStack {
-                    Text("Country/Region")
+                    Text(L10n.text(vi: "Quốc gia/Vùng", en: "Country/Region"))
                         .foregroundStyle(AppStoreColors.primaryText)
 
                     Spacer()
 
-                    Picker("Country/Region", selection: selectedCountryBinding) {
-                        Text("Vietnam").tag("vn")
-                        Text("United States").tag("us")
+                    Picker(L10n.text(vi: "Quốc gia/Vùng", en: "Country/Region"), selection: selectedCountryBinding) {
+                        Text(L10n.text(vi: "Việt Nam", en: "Vietnam")).tag("vn")
+                        Text(L10n.text(vi: "Hoa Kỳ", en: "United States")).tag("us")
                     }
                     .pickerStyle(.menu)
                     .labelsHidden()
                 }
 
                 HStack {
-                    Text("Apple Account Balance")
+                    Text(L10n.text(vi: "Số dư Tài khoản Apple", en: "Apple Account Balance"))
                     Spacer()
-                    Text("$0.00")
+                    Text(L10n.text(vi: "0 đ", en: "$0.00"))
                         .foregroundStyle(AppStoreColors.secondaryText)
                 }
             } footer: {
                 if let dataStore, dataStore.isLoading {
-                    Text("Refreshing charts for \(dataStore.countryCode.uppercased()) App Store...")
+                    Text(
+                        L10n.text(
+                            vi: "Đang làm mới bảng xếp hạng cho App Store (\(dataStore.countryCode.uppercased()))...",
+                            en: "Refreshing charts for \(dataStore.countryCode.uppercased()) App Store..."
+                        )
+                    )
                 } else {
-                    Text("Change your storefront to browse live Top Charts and Search results from Vietnam or the United States.")
+                    Text(
+                        L10n.text(
+                            vi: "Đổi vùng cửa hàng để duyệt Bảng xếp hạng và Tìm kiếm từ Việt Nam hoặc Hoa Kỳ.",
+                            en: "Change your storefront to browse live Top Charts and Search results from Vietnam or the United States."
+                        )
+                    )
                 }
             }
         }
         .listStyle(.insetGrouped)
-        .navigationTitle("Account Settings")
+        .navigationTitle(L10n.text(vi: "Cài đặt tài khoản", en: "Account Settings"))
         .navigationBarTitleDisplayMode(.inline)
     }
 }
@@ -424,8 +434,8 @@ private struct PurchasedAppsListView: View {
             }
         }
         .listStyle(.plain)
-        .searchable(text: $searchText, prompt: "Search")
-        .navigationTitle("My Apps")
+        .searchable(text: $searchText, prompt: L10n.text(vi: "Tìm kiếm", en: "Search"))
+        .navigationTitle(L10n.text(vi: "Ứng dụng của tôi", en: "My Apps"))
         .navigationBarTitleDisplayMode(.inline)
     }
 }

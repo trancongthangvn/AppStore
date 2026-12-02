@@ -12,7 +12,7 @@ struct SectionHeaderView: View {
     init(
         title: String,
         subtitle: String? = nil,
-        actionTitle: String? = "Xem tất cả",
+        actionTitle: String? = L10n.text(vi: "Xem tất cả", en: "See All"),
         showTopDivider: Bool = true,
         onAction: (() -> Void)? = nil
     ) {
@@ -47,7 +47,8 @@ struct SectionHeaderView: View {
                 Text(title)
                     .appStoreTypography(.sectionTitle)
                     .foregroundStyle(AppStoreColors.primaryText)
-                    .lineLimit(1)
+                    .multilineTextAlignment(.leading)
+                    .lineLimit(2)
                     .truncationMode(.tail)
 
                 if showChevron {

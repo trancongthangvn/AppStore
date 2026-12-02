@@ -6,6 +6,8 @@ struct GamesView: View {
     var onAccountTap: (() -> Void)? = nil
     var onSelectApp: ((AppItem) -> Void)? = nil
     var onSelectSeeAll: ((SeeAllAppsRoute) -> Void)? = nil
+    var onSelectGenre: ((AppleGenre) -> Void)? = nil
+    var onSelectAllCategories: ((AllCategoriesRoute) -> Void)? = nil
 
     @Environment(AppStoreDataStore.self) private var dataStore: AppStoreDataStore?
     @State private var selectedEditorial: EditorialItem?
@@ -15,11 +17,10 @@ struct GamesView: View {
             return live
         }
         return [
-            StoreSection(kind: .categoryPills(MockData.gameCategories)),
+            StoreSection(kind: .categoryPills(AppleGenreCatalog.gameGenres.map(AppCategoryItem.init(genre:)))),
             StoreSection(kind: .featuredBanners(MockData.gamesFeaturedBanners)),
-            StoreSection(kind: .rankedShelf(title: "Top Free Games", subtitle: "Most downloaded", apps: MockData.topFreeGames)),
-            StoreSection(kind: .inAppEvents(title: "Events You Might Like", subtitle: "Happening right now", events: MockData.gameInAppEvents)),
-            StoreSection(kind: .topCategories(title: "Top Categories", categories: Array(MockData.gameCategories.prefix(6))))
+            StoreSection(kind: .rankedShelf(title: L10n.text(vi: "Top Trò Chơi Miễn Phí", en: "Top Free Games"), subtitle: nil, apps: MockData.topFreeGames)),
+            StoreSection(kind: .inAppEvents(title: L10n.text(vi: "Các Sự Kiện Đặc Sắc Trong Game", en: "Events You Might Like"), subtitle: L10n.text(vi: "Đang diễn ra", en: "Happening now"), events: MockData.gameInAppEvents))
         ]
     }
 
@@ -35,7 +36,7 @@ struct GamesView: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 14) {
                 HStack(alignment: .center) {
-                    Text("Trò chơi")
+                    Text(L10n.text(vi: "Trò chơi", en: "Games"))
                         .font(.system(size: 34, weight: .bold))
                         .foregroundStyle(AppStoreColors.primaryText)
 
@@ -56,18 +57,27 @@ struct GamesView: View {
                             selectedEditorial = editorial
                         },
                         onSeeAll: { title, apps in
-                            let showRank: Bool = {
-                                if case .rankedShelf = section.kind { return true }
-                                return false
-                            }()
-                            onSelectSeeAll?(SeeAllAppsRoute(title: title, apps: apps, showRank: showRank))
+                            let route = makeSeeAllRoute(title: title, apps: apps, section: section)
+                            onSelectSeeAll?(route)
                         },
                         onSelectCategory: { category in
-                            onSelectSeeAll?(
-                                SeeAllAppsRoute(
-                                    title: category.name,
-                                    apps: MockData.apps(for: category),
-                                    showRank: false
+                            if let genre = category.appleGenre {
+                                onSelectGenre?(genre)
+                            } else {
+                                onSelectSeeAll?(
+                                    SeeAllAppsRoute(
+                                        title: category.name,
+                                        apps: MockData.apps(for: category),
+                                        showRank: false
+                                    )
+                                )
+                            }
+                        },
+                        onSeeAllCategories: {
+                            onSelectAllCategories?(
+                                AllCategoriesRoute(
+                                    title: L10n.text(vi: "Danh mục trò chơi", en: "Game Categories"),
+                                    genres: AppleGenreCatalog.gameGenres
                                 )
                             )
                         }
@@ -95,7 +105,7 @@ struct GamesView: View {
             .padding(.top, AppStoreSpacing.xs)
             .padding(.bottom, AppStoreSpacing.xl)
         }
-        .scrollEdgeEffectStyle(.soft, for: .all)
+        .appStoreSoftScrollEdge()
         .background(AppStoreColors.background)
         .toolbarVisibility(.hidden, for: .navigationBar)
         .refreshable {
@@ -106,6 +116,41 @@ struct GamesView: View {
                 onSelectApp?(app)
             }
         }
+    }
+
+    private func makeSeeAllRoute(title: String, apps: [AppItem], section: StoreSection) -> SeeAllAppsRoute {
+        if title == L10n.text(vi: "Top Trò Chơi Miễn Phí", en: "Top Free Games") {
+            return SeeAllAppsRoute(
+                title: L10n.text(vi: "Top Trò Chơi", en: "Top Games"),
+                apps: dataStore?.topFreeGames ?? apps,
+                showRank: true,
+                chartScope: .globalGames,
+                initialChartType: .topFree
+            )
+        }
+        if title == L10n.text(vi: "Top Trò Chơi Trả Phí", en: "Top Paid Games") {
+            return SeeAllAppsRoute(
+                title: L10n.text(vi: "Top Trò Chơi", en: "Top Games"),
+                apps: dataStore?.topPaidGames ?? apps,
+                showRank: true,
+                chartScope: .globalGames,
+                initialChartType: .topPaid
+            )
+        }
+        if title == L10n.text(vi: "Top Doanh Thu Cao", en: "Top Grossing") {
+            return SeeAllAppsRoute(
+                title: L10n.text(vi: "Top Trò Chơi", en: "Top Games"),
+                apps: dataStore?.topGrossingGames ?? apps,
+                showRank: true,
+                chartScope: .globalGames,
+                initialChartType: .topGrossing
+            )
+        }
+        let showRank: Bool = {
+            if case .rankedShelf = section.kind { return true }
+            return false
+        }()
+        return SeeAllAppsRoute(title: title, apps: apps, showRank: showRank)
     }
 }
 

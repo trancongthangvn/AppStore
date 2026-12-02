@@ -149,8 +149,9 @@ struct ITunesAppDTO: Decodable, Sendable {
             return .get
         }()
 
-        let developerName = sellerName ?? artistName ?? "Developer"
-        let categoryName = primaryGenreName ?? (resolvedSection == .game ? "Games" : "Apps")
+        let developerName = sellerName ?? artistName ?? L10n.text(vi: "Nhà phát triển", en: "Developer")
+        let rawCategoryName = primaryGenreName ?? (resolvedSection == .game ? "Games" : "Apps")
+        let categoryName = AppleGenreCatalog.localizedCategoryName(for: rawCategoryName)
         let fallbackSymbol = resolvedSection == .game ? "gamecontroller.fill" : "app.fill"
 
         // Build ScreenshotMock array preserving remote imageURL + local theme fallback
@@ -183,7 +184,9 @@ struct ITunesAppDTO: Decodable, Sendable {
 
         let cleanWhatsNew: String = {
             let trimmed = releaseNotes?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            return trimmed.isEmpty ? "Performance improvements and bug fixes." : trimmed
+            return trimmed.isEmpty
+                ? L10n.text(vi: "Cải thiện hiệu năng và sửa lỗi.", en: "Performance improvements and bug fixes.")
+                : trimmed
         }()
 
         // Apple's public Lookup API does not expose the short App Store subtitle field.

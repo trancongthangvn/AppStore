@@ -34,27 +34,14 @@ struct SearchView: View {
         let title: String
         let artwork: ExploreCategoryArtwork
         let colors: [Color]
-        let apps: [AppItem]
-        let showRank: Bool
-    }
+        let genreId: Int?
+        let chartScope: TopChartsScope?
+        let initialChartType: ChartFeedType
+        let fallbackApps: [AppItem]
 
-    private var allAvailableApps: [AppItem] {
-        let live = (dataStore?.topFreeApps ?? [])
-            + (dataStore?.topFreeGames ?? [])
-            + (dataStore?.topPaidApps ?? [])
-            + (dataStore?.topPaidGames ?? [])
-        return live.isEmpty ? MockData.allApps : live
-    }
-
-    private func appsMatching(keywords: [String], fallback: [AppItem]) -> [AppItem] {
-        let matched = allAvailableApps.filter { app in
-            keywords.contains { keyword in
-                app.category.localizedCaseInsensitiveContains(keyword) ||
-                app.subtitle.localizedCaseInsensitiveContains(keyword) ||
-                app.name.localizedCaseInsensitiveContains(keyword)
-            }
+        var appleGenre: AppleGenre? {
+            genreId.flatMap(AppleGenreCatalog.genre(for:))
         }
-        return matched.count >= 3 ? matched : fallback
     }
 
     private var browseCategoryTiles: [BrowseCategoryTile] {
@@ -65,144 +52,184 @@ struct SearchView: View {
 
         return [
             BrowseCategoryTile(
-                title: "Top Ứng Dụng Được Tải",
+                title: L10n.text(vi: "Top Ứng Dụng Được Tải", en: "Top Free Apps"),
                 artwork: .topFreeApps,
                 colors: [Color(red: 0.62, green: 0.78, blue: 0.99), Color(red: 0.43, green: 0.65, blue: 0.97)],
-                apps: freeApps,
-                showRank: true
+                genreId: nil,
+                chartScope: .globalApps,
+                initialChartType: .topFree,
+                fallbackApps: freeApps
             ),
             BrowseCategoryTile(
-                title: "Top Trò Chơi Được Tải Về",
+                title: L10n.text(vi: "Top Trò Chơi Được Tải Về", en: "Top Free Games"),
                 artwork: .topFreeGames,
                 colors: [Color(red: 1.0, green: 0.74, blue: 0.46), Color(red: 0.98, green: 0.56, blue: 0.26)],
-                apps: freeGames,
-                showRank: true
+                genreId: nil,
+                chartScope: .globalGames,
+                initialChartType: .topFree,
+                fallbackApps: freeGames
             ),
             BrowseCategoryTile(
-                title: "Ứng Dụng Bán Chạy Nhất",
+                title: L10n.text(vi: "Ứng Dụng Bán Chạy Nhất", en: "Top Paid Apps"),
                 artwork: .topPaidApps,
                 colors: [Color(red: 0.53, green: 0.88, blue: 0.54), Color(red: 0.30, green: 0.78, blue: 0.34)],
-                apps: paidApps,
-                showRank: true
+                genreId: nil,
+                chartScope: .globalApps,
+                initialChartType: .topPaid,
+                fallbackApps: paidApps
             ),
             BrowseCategoryTile(
-                title: "Trò Chơi Bán Chạy Nhất",
+                title: L10n.text(vi: "Trò Chơi Bán Chạy Nhất", en: "Top Paid Games"),
                 artwork: .topPaidGames,
                 colors: [Color(red: 0.73, green: 0.60, blue: 1.0), Color(red: 0.57, green: 0.42, blue: 0.98)],
-                apps: paidGames,
-                showRank: true
-            ),
-            BrowseCategoryTile(
-                title: "Hiệu Suất",
-                artwork: .productivity,
-                colors: [Color(red: 0.64, green: 0.80, blue: 1.0), Color(red: 0.44, green: 0.66, blue: 0.98)],
-                apps: appsMatching(keywords: ["Productivity", "Hiệu suất", "AI", "Utilities"], fallback: freeApps),
-                showRank: false
-            ),
-            BrowseCategoryTile(
-                title: "Ảnh & Video",
-                artwork: .photoVideo,
-                colors: [Color(red: 0.99, green: 0.84, blue: 0.45), Color(red: 0.93, green: 0.69, blue: 0.24)],
-                apps: appsMatching(keywords: ["Photo", "Video", "Ảnh", "Camera"], fallback: freeApps),
-                showRank: false
-            ),
-            BrowseCategoryTile(
-                title: "Mạng Xã Hội",
-                artwork: .socialNetworking,
-                colors: [Color(red: 0.74, green: 0.61, blue: 1.0), Color(red: 0.58, green: 0.43, blue: 0.98)],
-                apps: appsMatching(keywords: ["Social", "Mạng xã hội", "Chat"], fallback: freeApps),
-                showRank: false
-            ),
-            BrowseCategoryTile(
-                title: "Tiện Ích",
-                artwork: .utilities,
-                colors: [Color(red: 1.0, green: 0.72, blue: 0.42), Color(red: 0.98, green: 0.54, blue: 0.22)],
-                apps: appsMatching(keywords: ["Utilities", "Tiện ích", "Tool"], fallback: freeApps),
-                showRank: false
+                genreId: nil,
+                chartScope: .globalGames,
+                initialChartType: .topPaid,
+                fallbackApps: paidGames
             ),
             BrowseCategoryTile(
                 title: "Tài Chính",
                 artwork: .finance,
                 colors: [Color(red: 0.52, green: 0.88, blue: 0.53), Color(red: 0.28, green: 0.78, blue: 0.34)],
-                apps: appsMatching(keywords: ["Finance", "Tài chính", "Bank", "Pay"], fallback: freeApps),
-                showRank: false
+                genreId: 6015,
+                chartScope: nil,
+                initialChartType: .topFree,
+                fallbackApps: freeApps
+            ),
+            BrowseCategoryTile(
+                title: "Năng Suất",
+                artwork: .productivity,
+                colors: [Color(red: 0.64, green: 0.80, blue: 1.0), Color(red: 0.44, green: 0.66, blue: 0.98)],
+                genreId: 6007,
+                chartScope: nil,
+                initialChartType: .topFree,
+                fallbackApps: freeApps
+            ),
+            BrowseCategoryTile(
+                title: "Ảnh & Video",
+                artwork: .photoVideo,
+                colors: [Color(red: 0.99, green: 0.84, blue: 0.45), Color(red: 0.93, green: 0.69, blue: 0.24)],
+                genreId: 6008,
+                chartScope: nil,
+                initialChartType: .topFree,
+                fallbackApps: freeApps
+            ),
+            BrowseCategoryTile(
+                title: "Mạng Xã Hội",
+                artwork: .socialNetworking,
+                colors: [Color(red: 0.74, green: 0.61, blue: 1.0), Color(red: 0.58, green: 0.43, blue: 0.98)],
+                genreId: 6005,
+                chartScope: nil,
+                initialChartType: .topFree,
+                fallbackApps: freeApps
+            ),
+            BrowseCategoryTile(
+                title: "Tiện Ích",
+                artwork: .utilities,
+                colors: [Color(red: 1.0, green: 0.72, blue: 0.42), Color(red: 0.98, green: 0.54, blue: 0.22)],
+                genreId: 6002,
+                chartScope: nil,
+                initialChartType: .topFree,
+                fallbackApps: freeApps
             ),
             BrowseCategoryTile(
                 title: "Lối Sống",
                 artwork: .lifestyle,
                 colors: [Color(red: 1.0, green: 0.58, blue: 0.50), Color(red: 0.99, green: 0.44, blue: 0.38)],
-                apps: appsMatching(keywords: ["Lifestyle", "Lối sống", "Shopping", "Health"], fallback: freeApps),
-                showRank: false
+                genreId: 6012,
+                chartScope: nil,
+                initialChartType: .topFree,
+                fallbackApps: freeApps
             ),
             BrowseCategoryTile(
                 title: "Trò Chơi Hành Động",
                 artwork: .actionGames,
                 colors: [Color(red: 1.0, green: 0.71, blue: 0.42), Color(red: 0.98, green: 0.54, blue: 0.22)],
-                apps: appsMatching(keywords: ["Action", "Hành động", "Shooter", "Free Fire"], fallback: freeGames),
-                showRank: false
+                genreId: 7001,
+                chartScope: nil,
+                initialChartType: .topFree,
+                fallbackApps: freeGames
             ),
             BrowseCategoryTile(
                 title: "Trò Chơi Đố Vui",
                 artwork: .triviaGames,
                 colors: [Color(red: 0.99, green: 0.84, blue: 0.44), Color(red: 0.92, green: 0.69, blue: 0.22)],
-                apps: appsMatching(keywords: ["Trivia", "Đố vui", "Quiz", "Board"], fallback: freeGames),
-                showRank: false
+                genreId: 7018,
+                chartScope: nil,
+                initialChartType: .topFree,
+                fallbackApps: freeGames
             ),
             BrowseCategoryTile(
-                title: "Ẩm Thực",
+                title: "Đồ Ăn & Đồ Uống",
                 artwork: .foodDrink,
                 colors: [Color(red: 0.52, green: 0.91, blue: 0.74), Color(red: 0.30, green: 0.80, blue: 0.60)],
-                apps: appsMatching(keywords: ["Food", "Drink", "Ẩm thực"], fallback: freeApps),
-                showRank: false
+                genreId: 6023,
+                chartScope: nil,
+                initialChartType: .topFree,
+                fallbackApps: freeApps
             ),
             BrowseCategoryTile(
                 title: "Tin Tức",
                 artwork: .news,
                 colors: [Color(red: 1.0, green: 0.72, blue: 0.43), Color(red: 0.98, green: 0.55, blue: 0.22)],
-                apps: appsMatching(keywords: ["News", "Tin tức", "Books"], fallback: freeApps),
-                showRank: false
+                genreId: 6009,
+                chartScope: nil,
+                initialChartType: .topFree,
+                fallbackApps: freeApps
             ),
             BrowseCategoryTile(
                 title: "Trò Chơi Giải Đố",
                 artwork: .puzzleGames,
                 colors: [Color(red: 0.48, green: 0.86, blue: 0.99), Color(red: 0.26, green: 0.74, blue: 0.95)],
-                apps: appsMatching(keywords: ["Puzzle", "Giải đố", "Block"], fallback: freeGames),
-                showRank: false
+                genreId: 7012,
+                chartScope: nil,
+                initialChartType: .topFree,
+                fallbackApps: freeGames
             ),
             BrowseCategoryTile(
                 title: "Trò Chơi Nhập Vai",
                 artwork: .rpgGames,
                 colors: [Color(red: 0.98, green: 0.84, blue: 0.44), Color(red: 0.91, green: 0.69, blue: 0.22)],
-                apps: appsMatching(keywords: ["Role", "RPG", "Nhập vai", "Adventure"], fallback: freeGames),
-                showRank: false
+                genreId: 7014,
+                chartScope: nil,
+                initialChartType: .topFree,
+                fallbackApps: freeGames
             ),
             BrowseCategoryTile(
-                title: "Ứng Dụng Giáo Dục",
+                title: "Giáo Dục",
                 artwork: .education,
                 colors: [Color(red: 1.0, green: 0.71, blue: 0.42), Color(red: 0.98, green: 0.54, blue: 0.22)],
-                apps: appsMatching(keywords: ["Education", "Giáo dục", "Learn"], fallback: freeApps),
-                showRank: false
+                genreId: 6017,
+                chartScope: nil,
+                initialChartType: .topFree,
+                fallbackApps: freeApps
             ),
             BrowseCategoryTile(
-                title: "Đố Chữ",
+                title: "Tìm Chữ",
                 artwork: .wordGames,
                 colors: [Color(red: 1.0, green: 0.58, blue: 0.50), Color(red: 0.99, green: 0.44, blue: 0.38)],
-                apps: appsMatching(keywords: ["Word", "Đố chữ", "Trivia"], fallback: freeGames),
-                showRank: false
+                genreId: 7019,
+                chartScope: nil,
+                initialChartType: .topFree,
+                fallbackApps: freeGames
             ),
             BrowseCategoryTile(
                 title: "Trò Chơi Phổ Thông",
                 artwork: .casualGames,
                 colors: [Color(red: 0.48, green: 0.86, blue: 0.99), Color(red: 0.26, green: 0.74, blue: 0.95)],
-                apps: appsMatching(keywords: ["Casual", "Phổ thông", "Arcade", "Family"], fallback: freeGames),
-                showRank: false
+                genreId: 7003,
+                chartScope: nil,
+                initialChartType: .topFree,
+                fallbackApps: freeGames
             ),
             BrowseCategoryTile(
                 title: "Kinh Doanh",
                 artwork: .business,
                 colors: [Color(red: 0.62, green: 0.78, blue: 0.99), Color(red: 0.43, green: 0.65, blue: 0.97)],
-                apps: appsMatching(keywords: ["Business", "Kinh doanh", "Productivity"], fallback: freeApps),
-                showRank: false
+                genreId: 6000,
+                chartScope: nil,
+                initialChartType: .topFree,
+                fallbackApps: freeApps
             )
         ]
     }
@@ -283,9 +310,9 @@ struct SearchView: View {
                         .padding(.top, AppStoreSpacing.xs)
                         .padding(.bottom, AppStoreSpacing.xxl)
                 }
-                .scrollEdgeEffectStyle(.soft, for: .all)
+                .appStoreSoftScrollEdge()
             } else if isSearching && completedQuery != trimmedQuery {
-                ProgressView("Đang tìm kiếm...")
+                ProgressView(L10n.text(vi: "Đang tìm kiếm...", en: "Searching..."))
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if displayedSearchResults.isEmpty {
                 ContentUnavailableView.search(text: searchText)
@@ -295,11 +322,11 @@ struct SearchView: View {
                     searchResultsContent
                         .padding(.vertical, AppStoreSpacing.md)
                 }
-                .scrollEdgeEffectStyle(.soft, for: .all)
+                .appStoreSoftScrollEdge()
             }
         }
         .background(AppStoreColors.background)
-        .navigationTitle("Tìm kiếm")
+        .navigationTitle(L10n.text(vi: "Tìm kiếm", en: "Search"))
         .navigationBarTitleDisplayMode(.large)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -366,7 +393,7 @@ struct SearchView: View {
                     )
                 } label: {
                     HStack(spacing: 5) {
-                        Text("Được Đề Xuất")
+                        Text(L10n.text(vi: "Được Đề Xuất", en: "Suggested"))
                             .font(.system(size: 22, weight: .bold))
                             .foregroundStyle(AppStoreColors.primaryText)
 
@@ -389,19 +416,28 @@ struct SearchView: View {
                 )
             }
 
-            // 2. Explore > (2-column vibrant category cards matching native App Store Search)
+            // 2. Explore > (2-column vibrant category cards opening live CategoryDetailView / Top 100 Charts)
             VStack(alignment: .leading, spacing: AppStoreSpacing.sm) {
-                HStack(spacing: 5) {
-                    Text("Khám Phá")
-                        .font(.system(size: 22, weight: .bold))
-                        .foregroundStyle(AppStoreColors.primaryText)
+                NavigationLink(
+                    value: AllCategoriesRoute(
+                        title: L10n.text(vi: "Tất cả danh mục", en: "All Categories"),
+                        genres: AppleGenreCatalog.allGenres
+                    )
+                ) {
+                    HStack(spacing: 5) {
+                        Text(L10n.text(vi: "Khám Phá", en: "Explore"))
+                            .font(.system(size: 22, weight: .bold))
+                            .foregroundStyle(AppStoreColors.primaryText)
 
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 16, weight: .bold))
-                        .foregroundStyle(AppStoreColors.secondaryText)
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 16, weight: .bold))
+                            .foregroundStyle(AppStoreColors.secondaryText)
 
-                    Spacer()
+                        Spacer()
+                    }
+                    .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
                 .appStoreHorizontalPadding()
 
                 LazyVGrid(
@@ -412,16 +448,25 @@ struct SearchView: View {
                     spacing: 10
                 ) {
                     ForEach(browseCategoryTiles) { tile in
-                        NavigationLink(
-                            value: SeeAllAppsRoute(
-                                title: tile.title,
-                                apps: tile.apps,
-                                showRank: tile.showRank
-                            )
-                        ) {
-                            browseCategoryCard(tile)
+                        if let genre = tile.appleGenre {
+                            NavigationLink(value: genre) {
+                                browseCategoryCard(tile)
+                            }
+                            .buttonStyle(.plain)
+                        } else {
+                            NavigationLink(
+                                value: SeeAllAppsRoute(
+                                    title: tile.title,
+                                    apps: tile.fallbackApps,
+                                    showRank: true,
+                                    chartScope: tile.chartScope,
+                                    initialChartType: tile.initialChartType
+                                )
+                            ) {
+                                browseCategoryCard(tile)
+                            }
+                            .buttonStyle(.plain)
                         }
-                        .buttonStyle(.plain)
                     }
                 }
                 .appStoreHorizontalPadding()
@@ -451,7 +496,7 @@ struct SearchView: View {
                 .padding(.trailing, 8)
 
             // Bold white category title anchored at bottom-leading
-            Text(tile.title)
+            Text(tile.appleGenre?.localizedName ?? tile.title)
                 .font(.system(size: 16, weight: .bold))
                 .foregroundStyle(.white)
                 .multilineTextAlignment(.leading)
@@ -562,8 +607,26 @@ private struct SearchResultItemView: View {
                     }
                     .foregroundStyle(AppStoreColors.secondaryText)
 
+                    let localImages: [UIImage] = app.localScreenshotNames.compactMap { name in
+                        guard !name.isEmpty else { return nil }
+                        return UIImage(named: name)
+                    }
+
                     HStack(spacing: AppStoreSpacing.xs) {
-                        if !app.screenshotURLs.isEmpty {
+                        if !localImages.isEmpty {
+                            ForEach(Array(localImages.prefix(3).enumerated()), id: \.offset) { _, uiImage in
+                                Color.clear
+                                    .overlay {
+                                        Image(uiImage: uiImage)
+                                            .resizable()
+                                            .scaledToFill()
+                                    }
+                                    .frame(maxWidth: .infinity)
+                                    .frame(height: 176)
+                                    .clipped()
+                                    .hairlineSquircle(10, borderColor: Color.primary.opacity(0.1), lineWidth: 0.5)
+                            }
+                        } else if !app.screenshotURLs.isEmpty {
                             ForEach(Array(app.screenshotURLs.prefix(3).enumerated()), id: \.offset) { _, url in
                                 CachedAsyncImage(
                                     url: url,
