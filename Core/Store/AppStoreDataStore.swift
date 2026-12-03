@@ -274,6 +274,7 @@ final class AppStoreDataStore {
         if let freeApps, !freeApps.isEmpty {
             topFreeApps = CustomAppOverrideEngine.mergeTopFreeApps(freeApps)
             appendToRealPool(topFreeApps)
+            prefetchIcons(for: topFreeApps)
             succeededCount += 1
         }
         if let paidApps, !paidApps.isEmpty {
@@ -289,6 +290,7 @@ final class AppStoreDataStore {
         if let freeGames, !freeGames.isEmpty {
             topFreeGames = CustomAppOverrideEngine.mergeTopFreeGames(freeGames)
             appendToRealPool(topFreeGames)
+            prefetchIcons(for: topFreeGames)
             succeededCount += 1
         }
         if let paidGames, !paidGames.isEmpty {
@@ -353,6 +355,15 @@ final class AppStoreDataStore {
             hasLoadedInitialData = true
             hasLoadedLiveData = true
             rebuildBaseDynamicFeeds()
+            isLoading = false
+
+            // Hydrate featured/hero/event artwork asynchronously in 1 batched /lookup (24h cached)
+            // without blocking initial screen interactivity
+            let spotlightsSnapshot = resolvedSpotlights
+            Task { @MainActor [weak self] in
+                await self?.enrichFeaturedArtworkForAllTabs(spotlights: spotlightsSnapshot)
+            }
+            return
         } else {
             errorMessage = "Unable to connect to the App Store. Showing offline catalog."
         }
@@ -467,11 +478,18 @@ final class AppStoreDataStore {
             async let dayGames = fetchBlueprintApps(gameBP, preferredSection: .game)
 
             let (fetchedApps, fetchedGames) = await (dayApps, dayGames)
+            let enrichedCandidates = await enrichTopSpotlights(
+                for: Array(fetchedApps.prefix(2)) + Array(fetchedGames.prefix(2))
+            )
+            let enrichedById = Dictionary(uniqueKeysWithValues: enrichedCandidates.map { ($0.id, $0) })
+            let hydratedApps = fetchedApps.map { enrichedById[$0.id] ?? $0 }
+            let hydratedGames = fetchedGames.map { enrichedById[$0.id] ?? $0 }
+
             let cards = buildEditorialCardsForPastDay(
                 dayOffset: dayOffset,
                 appTopicTitle: appBP.title,
-                apps: fetchedApps,
-                games: fetchedGames
+                apps: hydratedApps,
+                games: hydratedGames
             )
 
             appendedDays.append(
@@ -547,6 +565,7 @@ final class AppStoreDataStore {
         let merged = CustomAppOverrideEngine.mergeGenreChart(fetched ?? [], genreId: genreId)
         if !merged.isEmpty {
             appendToRealPool(merged)
+            prefetchIcons(for: merged)
         }
         return merged
     }
@@ -575,8 +594,15 @@ final class AppStoreDataStore {
         }
         if !merged.isEmpty {
             appendToRealPool(merged)
+            prefetchIcons(for: merged)
         }
         return merged
+    }
+
+    /// Proactively prefetches the first 18 app icons (`62x62`) into RAM + Disk cache at `.utility` priority.
+    private func prefetchIcons(for apps: [AppItem]) {
+        let urls = apps.prefix(18).compactMap(\.iconURL)
+        ImageCache.shared.prefetch(urls: urls, targetSize: CGSize(width: 62, height: 62))
     }
 
     /// Returns related apps ("Có thể bạn cũng thích") strictly routed through `CustomAppOverrideEngine`.
@@ -588,6 +614,154 @@ final class AppStoreDataStore {
             pool.filter { $0.id != app.id && $0.sectionType == app.sectionType }
                 .prefix(limit)
         )
+    }
+
+    /// On-demand full detail lookup for `AppDetailView`.
+    /// - If `app.isCustomApp` or `app.screenshotURLs` is already populated, returns immediately.
+    /// - Otherwise fetches full metadata from Apple `/lookup?id=<trackId>` (24h cached on disk & memory),
+    ///   routes through `CustomAppOverrideEngine`, and preserves `chartRank` / `isArcade`.
+    func ensureFullDetails(for app: AppItem) async -> AppItem {
+        guard !app.isCustomApp, app.screenshotURLs.isEmpty, let trackId = app.trackId else {
+            return app
+        }
+        let currentCountry = countryCode
+        guard let fetched = await fetchSafely({
+            try await self.apiService.fetchAppDetail(trackId: trackId, country: currentCountry)
+        }), let fullApp = fetched else {
+            return app
+        }
+
+        let overridden = CustomAppOverrideEngine.applyGlobalReplacement(to: [fullApp]).first ?? fullApp
+        return overridden.withChartRank(app.chartRank)
+    }
+
+    /// Enriches only the top 5 apps of a category or spotlight section in **1 single 5-ID `/lookup` request**
+    /// so Featured Banners & Screenshot Spotlights have crisp HD screenshots without touching items #6..#100.
+    func enrichTopSpotlights(for apps: [AppItem]) async -> [AppItem] {
+        let topFive = Array(apps.prefix(5))
+        let missingTrackIds = topFive.compactMap { app -> Int? in
+            guard !app.isCustomApp, app.screenshotURLs.isEmpty else { return nil }
+            return app.trackId
+        }
+        guard !missingTrackIds.isEmpty else { return topFive }
+
+        let currentCountry = countryCode
+        guard let lookedUp = await fetchSafely({
+            try await self.apiService.lookupTopSpotlights(trackIds: missingTrackIds, country: currentCountry)
+        }), !lookedUp.isEmpty else {
+            return topFive
+        }
+
+        let enrichedByTrackId = Dictionary(
+            lookedUp.compactMap { item -> (Int, AppItem)? in
+                guard let tid = item.trackId else { return nil }
+                return (tid, item)
+            },
+            uniquingKeysWith: { first, _ in first }
+        )
+
+        let merged = topFive.map { original -> AppItem in
+            guard let tid = original.trackId, let full = enrichedByTrackId[tid] else {
+                return original
+            }
+            return full.withChartRank(original.chartRank)
+        }
+        return CustomAppOverrideEngine.applyGlobalReplacement(to: merged)
+    }
+
+    /// Hydrates full HD screenshots & metadata for featured/hero/event/banner apps across
+    /// Today, Apps, Games, and Arcade in **1 single batched `/lookup` request** (cached 24h on disk),
+    /// eliminating flat gradient / SF Symbol fallback cards while keeping RSS-First speed intact.
+    private func enrichFeaturedArtworkForAllTabs(spotlights: [AppItem]) async {
+        let nonCustomFreeApps = Array(topFreeApps.filter { !$0.isCustomApp }.prefix(6))
+        let topGamesSlice = Array(topFreeGames.prefix(6))
+        let topArcadeSlice = Array(arcadeGames.prefix(5))
+        let topPaidAppsSlice = Array(topPaidApps.prefix(3))
+        let topPaidGamesSlice = Array(topPaidGames.prefix(3))
+
+        var seenIds = Set<Int>()
+        let candidateTrackIds: [Int] = (nonCustomFreeApps + topGamesSlice + topArcadeSlice + topPaidAppsSlice + topPaidGamesSlice)
+            .compactMap { app -> Int? in
+                guard !app.isCustomApp, app.screenshotURLs.isEmpty, let tid = app.trackId else {
+                    return nil
+                }
+                return seenIds.insert(tid).inserted ? tid : nil
+            }
+
+        guard !candidateTrackIds.isEmpty else { return }
+
+        let currentCountry = countryCode
+        guard let lookedUp = await fetchSafely({
+            try await self.apiService.fetchApps(byIds: candidateTrackIds, country: currentCountry)
+        }), !lookedUp.isEmpty else {
+            return
+        }
+
+        let overridden = CustomAppOverrideEngine.applyGlobalReplacement(to: lookedUp)
+        let enrichedByTrackId = Dictionary(
+            overridden.compactMap { item -> (Int, AppItem)? in
+                guard let tid = item.trackId else { return nil }
+                return (tid, item)
+            },
+            uniquingKeysWith: { first, _ in first }
+        )
+
+        func hydrate(_ list: [AppItem], forceArcade: Bool = false) -> [AppItem] {
+            list.map { original in
+                guard !original.isCustomApp,
+                      let tid = original.trackId,
+                      let full = enrichedByTrackId[tid] else {
+                    return original
+                }
+                let ranked = full.withChartRank(original.chartRank)
+                guard forceArcade || original.isArcade else { return ranked }
+                return AppItem(
+                    id: ranked.id,
+                    trackId: ranked.trackId,
+                    name: ranked.name,
+                    subtitle: ranked.subtitle,
+                    developer: ranked.developer,
+                    sectionType: .game,
+                    category: ranked.category,
+                    iconSymbol: ranked.iconSymbol,
+                    iconStyle: ranked.iconStyle,
+                    iconURL: ranked.iconURL,
+                    screenshotURLs: ranked.screenshotURLs,
+                    storeURL: ranked.storeURL,
+                    priceValue: 0,
+                    defaultAction: .get,
+                    hasInAppPurchases: false,
+                    isArcade: true,
+                    rating: ranked.rating,
+                    ratingCountText: ranked.ratingCountText,
+                    ageRating: ranked.ageRating,
+                    chartRank: ranked.chartRank,
+                    sizeText: ranked.sizeText,
+                    languageText: ranked.languageText,
+                    version: ranked.version,
+                    whatsNew: ranked.whatsNew,
+                    description: ranked.description,
+                    screenshots: ranked.screenshots
+                )
+            }
+        }
+
+        topFreeApps = hydrate(topFreeApps)
+        topPaidApps = hydrate(topPaidApps)
+        topGrossingApps = hydrate(topGrossingApps)
+        topFreeGames = hydrate(topFreeGames)
+        topPaidGames = hydrate(topPaidGames)
+        topGrossingGames = hydrate(topGrossingGames)
+        arcadeGames = hydrate(arcadeGames, forceArcade: true)
+        appendToRealPool(overridden)
+
+        rebuildFeaturedBanners(spotlights: spotlights)
+        rebuildTodayEditorials(spotlights: spotlights)
+        rebuildBaseDynamicFeeds()
+
+        // Proactively prefetch hero/banner/event artwork so cards paint instantly with HD screenshots
+        let heroArtworkURLs = overridden.compactMap { $0.screenshotURLs.first }
+        ImageCache.shared.prefetch(urls: heroArtworkURLs, targetSize: CGSize(width: 400, height: 300))
     }
 
     // MARK: - Dynamic Section Resolution & Fallbacks
@@ -661,14 +835,14 @@ final class AppStoreDataStore {
         }
         gamesSections = builtGamesSections
 
-        // Non-overlapping Arcade partitions
+        // Non-overlapping Arcade partitions (matches native iOS 18 App Store Arcade: Top Trò Chơi Arcade first)
         let halfIndex = max(arcadeGames.count / 2, 1)
         let arcadePrimary = Array(arcadeGames.prefix(halfIndex))
         let arcadeSecondary = Array(arcadeGames.dropFirst(halfIndex))
         usedAppIDsInArcade.formUnion(arcadeGames.map(\.id))
 
         arcadeSections = [
-            StoreSection(kind: .compactShelf(title: L10n.text(vi: "Không Quảng Cáo Hay Mua In-App", en: "No Ads or In-App Purchases"), subtitle: L10n.text(vi: "Chơi game hay trên App Store", en: "Play great games on the App Store"), apps: arcadePrimary)),
+            StoreSection(kind: .rankedShelf(title: L10n.text(vi: "Top Trò Chơi Arcade", en: "Top Arcade Games"), subtitle: nil, apps: arcadePrimary)),
             StoreSection(kind: .twoRowShelf(title: L10n.text(vi: "Cập Nhật Gần Đây", en: "Recently Updated"), subtitle: L10n.text(vi: "Với nhiều tính năng và sự kiện mới", en: "With new features and events"), apps: arcadeSecondary.isEmpty ? arcadePrimary : arcadeSecondary))
         ]
 
@@ -749,7 +923,17 @@ final class AppStoreDataStore {
             }
             usedIDs.formUnion(selectedApps.prefix(9).map(\.id))
 
-            let section = makeStoreSection(from: blueprint, apps: selectedApps)
+            // Hydrate HD screenshots for visual spotlight/editorial cards before rendering
+            let finalApps: [AppItem]
+            if blueprint.layout == .screenshotSpotlight || blueprint.layout == .editorialSpotlight {
+                let enrichedTop = await enrichTopSpotlights(for: selectedApps)
+                let enrichedById = Dictionary(uniqueKeysWithValues: enrichedTop.map { ($0.id, $0) })
+                finalApps = selectedApps.map { enrichedById[$0.id] ?? $0 }
+            } else {
+                finalApps = selectedApps
+            }
+
+            let section = makeStoreSection(from: blueprint, apps: finalApps)
             resolved.append(section)
         }
 

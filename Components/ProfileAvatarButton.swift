@@ -21,13 +21,20 @@ struct ProfileAvatarButton: View {
     }
 
     var body: some View {
-        Button {
-            if let onTap {
-                onTap()
-            } else {
+        if let onTap {
+            avatarButton(action: onTap)
+        } else {
+            avatarButton {
                 isShowingAccount = true
             }
-        } label: {
+            .sheet(isPresented: $isShowingAccount) {
+                AccountSheetView(initials: initials, theme: theme)
+            }
+        }
+    }
+
+    private func avatarButton(action: @escaping () -> Void) -> some View {
+        Button(action: action) {
             ZStack {
                 Circle()
                     .fill(Color(uiColor: .secondarySystemFill))
@@ -37,12 +44,11 @@ struct ProfileAvatarButton: View {
                     .foregroundStyle(.white)
             }
             .frame(width: TodayPixelSpec.avatarSize, height: TodayPixelSpec.avatarSize)
+            .frame(minWidth: 44, minHeight: 44)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Tài khoản")
-        .sheet(isPresented: $isShowingAccount) {
-            AccountSheetView(initials: initials, theme: theme)
-        }
+        .accessibilityLabel(L10n.text(vi: "Tài khoản", en: "Account"))
     }
 }
 

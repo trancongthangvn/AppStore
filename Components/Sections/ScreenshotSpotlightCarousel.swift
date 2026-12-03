@@ -99,7 +99,7 @@ private struct ScreenshotSpotlightCard: View {
                     CachedAsyncImage(
                         url: url,
                         contentMode: .fill,
-                        targetSize: CGSize(width: 120, height: 184)
+                        targetSize: CGSize(width: 180, height: 220)
                     ) {
                         Color(uiColor: .tertiarySystemFill)
                     }

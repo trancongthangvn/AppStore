@@ -39,26 +39,50 @@ struct TodayView: View {
         dataStore?.isLoadingMoreToday ?? false
     }
 
+    private var todayDateLabel: String {
+        let now = Date.now
+        let calendar = Calendar.current
+        let day = calendar.component(.day, from: now)
+        let month = calendar.component(.month, from: now)
+        let englishDate = now.formatted(
+            Date.FormatStyle()
+                .month(.wide)
+                .day()
+                .locale(Locale(identifier: "en_US"))
+        )
+        return L10n.text(vi: "\(day) tháng \(month)", en: englishDate)
+    }
+
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: TodayPixelSpec.cardSpacing) {
+                // Today Header: "Hôm nay  x tháng y" + Account Avatar
+                HStack(alignment: .center, spacing: 8) {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text(L10n.text(vi: "Hôm nay", en: "Today"))
+                            .font(.system(size: TodayPixelSpec.pageTitleFontSize, weight: .bold))
+                            .tracking(TodayPixelSpec.pageTitleTracking)
+                            .foregroundStyle(AppStoreColors.primaryText)
+
+                        Text(todayDateLabel)
+                            .font(.system(size: 21, weight: .bold))
+                            .foregroundStyle(AppStoreColors.secondaryText)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.85)
+                    }
+
+                    Spacer(minLength: 8)
+
+                    ProfileAvatarButton(onTap: onAccountTap)
+                }
+                .padding(.horizontal, TodayPixelSpec.horizontalPadding)
+                .padding(.top, TodayPixelSpec.headerTopPadding)
+                .unredacted()
+                .zIndex(2)
+
                 ForEach(Array(days.enumerated()), id: \.element.id) { dayIndex, dayGroup in
-                    // Day Header
-                    if dayIndex == 0 {
-                        HStack(alignment: .center) {
-                            Text(L10n.text(vi: "Hôm nay", en: "Today"))
-                                .font(.system(size: TodayPixelSpec.pageTitleFontSize, weight: .bold))
-                                .tracking(TodayPixelSpec.pageTitleTracking)
-                                .foregroundStyle(AppStoreColors.primaryText)
-
-                            Spacer()
-
-                            ProfileAvatarButton(onTap: onAccountTap)
-                        }
-                        .padding(.horizontal, TodayPixelSpec.horizontalPadding)
-                        .padding(.top, TodayPixelSpec.headerTopPadding)
-                        .padding(.bottom, TodayPixelSpec.headerBottomPadding - TodayPixelSpec.cardSpacing)
-                    } else {
+                    // Past Day Header
+                    if dayIndex > 0 {
                         VStack(alignment: .leading, spacing: AppStoreSpacing.md) {
                             Rectangle()
                                 .fill(AppStoreColors.separator)
@@ -107,8 +131,8 @@ struct TodayView: View {
                         if (dayIndex == 0 && cardIndex == 2) || (dayIndex > 0 && dayIndex.isMultiple(of: 2) && cardIndex == 1) {
                             VStack(alignment: .leading, spacing: AppStoreSpacing.sm) {
                                 SectionHeaderView(
-                                    title: "Sự kiện trong ứng dụng",
-                                    subtitle: "Đang diễn ra trên App Store",
+                                    title: L10n.text(vi: "Sự kiện trong ứng dụng", en: "In-App Events"),
+                                    subtitle: L10n.text(vi: "Đang diễn ra trên App Store", en: "Happening now on the App Store"),
                                     actionTitle: nil,
                                     showTopDivider: true
                                 )

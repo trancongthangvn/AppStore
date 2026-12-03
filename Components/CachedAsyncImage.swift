@@ -1,9 +1,10 @@
 import SwiftUI
 import UIKit
 
-/// Production cached remote image view with `ImageIO` downsampling (`targetSize`),
-/// cell-reuse URL binding, zero-flicker synchronous RAM cache hits, smooth fade-in (`0.2s`),
-/// and automatic off-screen task cancellation via `.task(id: url)`.
+/// Ultra-fast cached remote image view with **0ms synchronous RAM cache hit**:
+/// - If `ImageCache.shared.cachedMemoryImage` hits in RAM, renders `Image(uiImage:)` directly on
+///   the very first frame (zero `@State` delay, zero placeholder flash, zero fade-in animation).
+/// - Only starts a network `.task(id: url)` when RAM cache misses, fading in smoothly over `0.15s`.
 struct CachedAsyncImage<Placeholder: View>: View {
     let url: URL?
     let contentMode: ContentMode
@@ -11,8 +12,8 @@ struct CachedAsyncImage<Placeholder: View>: View {
     private let placeholder: () -> Placeholder
 
     @Environment(\.displayScale) private var displayScale
-    @State private var loadedImage: UIImage?
-    @State private var loadedURL: URL?
+    @State private var fetchedImage: UIImage?
+    @State private var fetchedURL: URL?
     @State private var didFadeIn = false
 
     init(
@@ -25,83 +26,100 @@ struct CachedAsyncImage<Placeholder: View>: View {
         self.contentMode = contentMode
         self.targetSize = targetSize
         self.placeholder = placeholder
-
-        if let url, let cached = ImageCache.shared.cachedImage(for: url, targetSize: targetSize, scale: 3.0) {
-            self._loadedImage = State(initialValue: cached)
-            self._loadedURL = State(initialValue: url)
-            self._didFadeIn = State(initialValue: true)
-        }
-    }
-
-    /// Always returns the image strictly matching the current `url` (preventing any reuse flash).
-    private var activeImage: UIImage? {
-        guard let url else { return nil }
-        if loadedURL == url, let loadedImage {
-            return loadedImage
-        }
-        return ImageCache.shared.cachedImage(for: url, targetSize: targetSize, scale: displayScale)
     }
 
     var body: some View {
-        Group {
-            if contentMode == .fill {
-                Color.clear
-                    .overlay {
-                        if let image = activeImage {
-                            Image(uiImage: image)
-                                .resizable()
-                                .scaledToFill()
-                                .opacity((loadedURL == url ? didFadeIn : true) ? 1 : 0)
-                        } else {
-                            placeholder()
-                        }
-                    }
-                    .clipped()
-            } else {
-                ZStack {
-                    if let image = activeImage {
-                        Image(uiImage: image)
-                            .resizable()
-                            .aspectRatio(contentMode: .fit)
-                            .opacity((loadedURL == url ? didFadeIn : true) ? 1 : 0)
-                    } else {
-                        placeholder()
+        // 0ms synchronous RAM cache check directly on MainThread
+        let memoryHit: UIImage? = url.flatMap {
+            ImageCache.shared.cachedMemoryImage(for: $0, targetSize: targetSize, scale: displayScale)
+        }
+
+        if let memoryHit {
+            // Instant first-frame render — no placeholder, no .task, no redundant fade-in
+            renderedImage(memoryHit, opacity: 1.0)
+        } else {
+            let activeFetched: UIImage? = (fetchedURL == url) ? fetchedImage : nil
+
+            Group {
+                if let activeFetched {
+                    renderedImage(activeFetched, opacity: didFadeIn ? 1.0 : 0.0)
+                } else {
+                    renderedPlaceholder
+                }
+            }
+            .task(id: url) {
+                guard let url else {
+                    fetchedImage = nil
+                    fetchedURL = nil
+                    didFadeIn = false
+                    return
+                }
+
+                // Double-check RAM cache in case prefetch finished just before .task ran
+                if let cached = ImageCache.shared.cachedMemoryImage(for: url, targetSize: targetSize, scale: displayScale) {
+                    fetchedImage = cached
+                    fetchedURL = url
+                    didFadeIn = true
+                    return
+                }
+
+                fetchedImage = nil
+                fetchedURL = nil
+                didFadeIn = false
+
+                let fetchStart = CFAbsoluteTimeGetCurrent()
+                guard let downloaded = await ImageCache.shared.image(
+                    for: url,
+                    targetSize: targetSize,
+                    scale: displayScale
+                ), !Task.isCancelled else {
+                    return
+                }
+
+                let elapsedMs = (CFAbsoluteTimeGetCurrent() - fetchStart) * 1000
+                fetchedImage = downloaded
+                fetchedURL = url
+                if elapsedMs <= 25 {
+                    // Instant snap-in for fast disk-cache / in-flight prefetch hits (zero perceived lag)
+                    didFadeIn = true
+                } else {
+                    withAnimation(.easeOut(duration: 0.12)) {
+                        didFadeIn = true
                     }
                 }
             }
         }
-        .task(id: url) {
-            guard let url else {
-                loadedImage = nil
-                loadedURL = nil
-                didFadeIn = false
-                return
-            }
+    }
 
-            if let cached = ImageCache.shared.cachedImage(for: url, targetSize: targetSize, scale: displayScale) {
-                loadedImage = cached
-                loadedURL = url
-                didFadeIn = true
-                return
-            }
+    @ViewBuilder
+    private func renderedImage(_ uiImage: UIImage, opacity: Double) -> some View {
+        if contentMode == .fill {
+            Color.clear
+                .overlay {
+                    Image(uiImage: uiImage)
+                        .resizable()
+                        .scaledToFill()
+                        .opacity(opacity)
+                }
+                .clipped()
+        } else {
+            Image(uiImage: uiImage)
+                .resizable()
+                .aspectRatio(contentMode: .fit)
+                .opacity(opacity)
+        }
+    }
 
-            loadedImage = nil
-            loadedURL = nil
-            didFadeIn = false
-
-            guard let fetched = await ImageCache.shared.image(
-                for: url,
-                targetSize: targetSize,
-                scale: displayScale
-            ), !Task.isCancelled else {
-                return
-            }
-
-            loadedImage = fetched
-            loadedURL = url
-            withAnimation(.easeInOut(duration: 0.2)) {
-                didFadeIn = true
-            }
+    @ViewBuilder
+    private var renderedPlaceholder: some View {
+        if contentMode == .fill {
+            Color.clear
+                .overlay {
+                    placeholder()
+                }
+                .clipped()
+        } else {
+            placeholder()
         }
     }
 }
@@ -140,18 +158,18 @@ struct DefaultCachedImagePlaceholder: View {
                 }
         }
         .frame(width: 220, height: 140)
-        .hairlineSquircle(AppStoreRadius.featuredBanner)
+        .hairlineSquircle(16)
     }
-    .padding()
+    .padding(AppStoreSpacing.lg)
     .background(AppStoreColors.background)
     .preferredColorScheme(.light)
 }
 
 #Preview("Dark Mode") {
-    CachedAsyncImage(url: nil, targetSize: CGSize(width: 120, height: 120))
-        .frame(width: 120, height: 120)
-        .hairlineSquircle(24)
-        .padding()
+    CachedAsyncImage(url: nil, targetSize: CGSize(width: 84, height: 84))
+        .frame(width: 84, height: 84)
+        .hairlineSquircle(19)
+        .padding(AppStoreSpacing.lg)
         .background(AppStoreColors.background)
         .preferredColorScheme(.dark)
 }

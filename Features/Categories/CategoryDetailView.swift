@@ -11,23 +11,31 @@ struct AllCategoriesRoute: Hashable, Sendable {
 // MARK: - CategoryDetailView
 
 /// Native App Store category detail screen for any of the 40 official VN `AppleGenre`s.
-/// Dynamically fetches real charts for `genre.id` routed through `CustomAppOverrideEngine`:
-/// - Featured Banner Carousel (top 5 apps in the genre)
-/// - Top Miễn Phí (horizontal 3-row shelf + "Xem tất cả" -> Top 100 segmented charts)
-/// - Top Trả Phí (when available + "Xem tất cả")
-/// - Top Doanh Thu Cao (Top Grossing + "Xem tất cả")
+/// Uses an **RSS-First + Lazy Section** strategy:
+/// - Opening a category triggers **1 single RSS request** for Top Free (`limit = 100`) so content appears immediately.
+/// - Only the Top 5 apps are enriched in 1 lightweight 5-ID lookup for Featured Banner screenshots.
+/// - Top Paid & Top Grossing load lazily only when scrolled into view (`.onAppear`), and all
+///   in-flight tasks cancel automatically when navigating back or switching categories.
 struct CategoryDetailView: View {
     let genre: AppleGenre
 
     @Environment(AppStoreDataStore.self) private var dataStore: AppStoreDataStore?
 
     @State private var topFreeApps: [AppItem] = []
+    @State private var bannerApps: [AppItem] = []
     @State private var topPaidApps: [AppItem] = []
     @State private var topGrossingApps: [AppItem] = []
-    @State private var isLoading = true
+
+    @State private var isLoadingPrimary = true
+    @State private var hasRequestedPaid = false
+    @State private var hasRequestedGrossing = false
+    @State private var paidTask: Task<Void, Never>?
+    @State private var grossingTask: Task<Void, Never>?
+
     @State private var selectedSeeAllRoute: SeeAllAppsRoute?
 
     private var featuredBanners: [FeaturedBannerItem] {
+        let source = bannerApps.isEmpty ? Array(topFreeApps.prefix(5)) : bannerApps
         let eyebrows = [
             L10n.text(vi: "NỔI BẬT", en: "FEATURED"),
             L10n.text(vi: "ĐƯỢC YÊU THÍCH", en: "FAVORITES"),
@@ -36,7 +44,7 @@ struct CategoryDetailView: View {
             L10n.text(vi: "TỪ CÁC BIÊN TẬP VIÊN", en: "EDITORS' CHOICE")
         ]
         let themes: [AppColorTheme] = [genre.theme, .ocean, .indigo, .violet, .teal]
-        return Array(topFreeApps.prefix(5)).enumerated().map { index, app in
+        return source.prefix(5).enumerated().map { index, app in
             FeaturedBannerItem(
                 eyebrow: eyebrows[index % eyebrows.count],
                 title: app.name,
@@ -50,7 +58,7 @@ struct CategoryDetailView: View {
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 18) {
-                if isLoading && topFreeApps.isEmpty {
+                if isLoadingPrimary && topFreeApps.isEmpty {
                     VStack(spacing: AppStoreSpacing.md) {
                         ProgressView(L10n.text(vi: "Đang tải \(genre.localizedName)...", en: "Loading \(genre.localizedName)..."))
                             .controlSize(.regular)
@@ -63,7 +71,7 @@ struct CategoryDetailView: View {
                         FeaturedBannerCarousel(banners: featuredBanners)
                     }
 
-                    // 2. Top Miễn Phí (Horizontal 3-row shelf + "Xem tất cả" -> Top 100)
+                    // 2. Top Miễn Phí (Loaded immediately via 1 RSS request)
                     if !topFreeApps.isEmpty {
                         VStack(alignment: .leading, spacing: AppStoreSpacing.sm) {
                             SectionHeaderView(
@@ -88,53 +96,69 @@ struct CategoryDetailView: View {
                         }
                     }
 
-                    // 3. Top Trả Phí (Shown when category has paid apps)
-                    if !topPaidApps.isEmpty {
-                        VStack(alignment: .leading, spacing: AppStoreSpacing.sm) {
-                            SectionHeaderView(
-                                title: L10n.text(vi: "Top Trả Phí", en: "Top Paid"),
-                                subtitle: genre.localizedName,
-                                showTopDivider: true
-                            ) {
-                                selectedSeeAllRoute = SeeAllAppsRoute(
-                                    title: genre.localizedName,
-                                    apps: topPaidApps,
+                    // 3. Lazy Top Trả Phí (Only fetched when scrolled into view)
+                    Group {
+                        if !topPaidApps.isEmpty {
+                            VStack(alignment: .leading, spacing: AppStoreSpacing.sm) {
+                                SectionHeaderView(
+                                    title: L10n.text(vi: "Top Trả Phí", en: "Top Paid"),
+                                    subtitle: genre.localizedName,
+                                    showTopDivider: true
+                                ) {
+                                    selectedSeeAllRoute = SeeAllAppsRoute(
+                                        title: genre.localizedName,
+                                        apps: topPaidApps,
+                                        showRank: true,
+                                        chartScope: .genre(genre),
+                                        initialChartType: .topPaid
+                                    )
+                                }
+
+                                AppShelfColumnCarousel(
+                                    apps: Array(topPaidApps.prefix(12)),
                                     showRank: true,
-                                    chartScope: .genre(genre),
-                                    initialChartType: .topPaid
+                                    rowsPerColumn: 3
                                 )
                             }
-
-                            AppShelfColumnCarousel(
-                                apps: Array(topPaidApps.prefix(12)),
-                                showRank: true,
-                                rowsPerColumn: 3
-                            )
+                        } else if !hasRequestedPaid {
+                            Color.clear
+                                .frame(height: 1)
+                                .onAppear {
+                                    triggerLazyPaidLoad()
+                                }
                         }
                     }
 
-                    // 4. Top Doanh Thu Cao (Top Grossing)
-                    if !topGrossingApps.isEmpty {
-                        VStack(alignment: .leading, spacing: AppStoreSpacing.sm) {
-                            SectionHeaderView(
-                                title: L10n.text(vi: "Top Doanh Thu Cao", en: "Top Grossing"),
-                                subtitle: genre.localizedName,
-                                showTopDivider: true
-                            ) {
-                                selectedSeeAllRoute = SeeAllAppsRoute(
-                                    title: genre.localizedName,
-                                    apps: topGrossingApps,
+                    // 4. Lazy Top Doanh Thu Cao (Only fetched when scrolled into view)
+                    Group {
+                        if !topGrossingApps.isEmpty {
+                            VStack(alignment: .leading, spacing: AppStoreSpacing.sm) {
+                                SectionHeaderView(
+                                    title: L10n.text(vi: "Top Doanh Thu Cao", en: "Top Grossing"),
+                                    subtitle: genre.localizedName,
+                                    showTopDivider: true
+                                ) {
+                                    selectedSeeAllRoute = SeeAllAppsRoute(
+                                        title: genre.localizedName,
+                                        apps: topGrossingApps,
+                                        showRank: true,
+                                        chartScope: .genre(genre),
+                                        initialChartType: .topGrossing
+                                    )
+                                }
+
+                                AppShelfColumnCarousel(
+                                    apps: Array(topGrossingApps.prefix(12)),
                                     showRank: true,
-                                    chartScope: .genre(genre),
-                                    initialChartType: .topGrossing
+                                    rowsPerColumn: 3
                                 )
                             }
-
-                            AppShelfColumnCarousel(
-                                apps: Array(topGrossingApps.prefix(12)),
-                                showRank: true,
-                                rowsPerColumn: 3
-                            )
+                        } else if !hasRequestedGrossing {
+                            Color.clear
+                                .frame(height: 1)
+                                .onAppear {
+                                    triggerLazyGrossingLoad()
+                                }
                         }
                     }
 
@@ -165,32 +189,78 @@ struct CategoryDetailView: View {
             SeeAllAppsView(route: route)
         }
         .task(id: genre.id) {
-            await loadGenreCharts()
+            cancelSecondaryTasks()
+            hasRequestedPaid = false
+            hasRequestedGrossing = false
+            topPaidApps = []
+            topGrossingApps = []
+            await loadPrimaryTopFree()
+        }
+        .onDisappear {
+            cancelSecondaryTasks()
         }
         .refreshable {
-            await loadGenreCharts()
+            cancelSecondaryTasks()
+            hasRequestedPaid = false
+            hasRequestedGrossing = false
+            await loadPrimaryTopFree()
         }
     }
 
-    private func loadGenreCharts() async {
-        isLoading = true
-        defer { isLoading = false }
+    // MARK: - RSS-First Primary Load (1 Request) + Lightweight Top-5 Banner Enrichment
+
+    private func loadPrimaryTopFree() async {
+        isLoadingPrimary = true
+        defer { isLoadingPrimary = false }
 
         guard let dataStore else {
             topFreeApps = CustomAppOverrideEngine.mergeGenreChart(MockData.topFreeApps, genreId: genre.id)
-            topPaidApps = CustomAppOverrideEngine.applyGlobalReplacement(to: MockData.topPaidApps)
-            topGrossingApps = []
+            bannerApps = Array(topFreeApps.prefix(5))
             return
         }
 
-        async let freeTask = dataStore.fetchGenreApps(genreId: genre.id, type: .topFree, limit: 100)
-        async let paidTask = dataStore.fetchGenreApps(genreId: genre.id, type: .topPaid, limit: 100)
-        async let grossingTask = dataStore.fetchGenreApps(genreId: genre.id, type: .topGrossing, limit: 100)
+        // Single RSS request for Top Free (6h Disk+Memory cached, zero /lookup storm)
+        let free = await dataStore.fetchGenreApps(genreId: genre.id, type: .topFree, limit: 100)
+        guard !Task.isCancelled else { return }
 
-        let (free, paid, grossing) = await (freeTask, paidTask, grossingTask)
         topFreeApps = free
-        topPaidApps = paid
-        topGrossingApps = grossing
+        bannerApps = Array(free.prefix(5))
+        isLoadingPrimary = false
+
+        // Enrich ONLY the top 5 apps in 1 lightweight 5-ID lookup for crisp Featured Banner screenshots
+        guard !free.isEmpty, !Task.isCancelled else { return }
+        let enrichedTop5 = await dataStore.enrichTopSpotlights(for: free)
+        guard !Task.isCancelled else { return }
+        bannerApps = enrichedTop5
+    }
+
+    private func triggerLazyPaidLoad() {
+        guard !hasRequestedPaid, let dataStore else { return }
+        hasRequestedPaid = true
+        paidTask?.cancel()
+        paidTask = Task {
+            let paid = await dataStore.fetchGenreApps(genreId: genre.id, type: .topPaid, limit: 100)
+            guard !Task.isCancelled else { return }
+            topPaidApps = paid
+        }
+    }
+
+    private func triggerLazyGrossingLoad() {
+        guard !hasRequestedGrossing, let dataStore else { return }
+        hasRequestedGrossing = true
+        grossingTask?.cancel()
+        grossingTask = Task {
+            let grossing = await dataStore.fetchGenreApps(genreId: genre.id, type: .topGrossing, limit: 100)
+            guard !Task.isCancelled else { return }
+            topGrossingApps = grossing
+        }
+    }
+
+    private func cancelSecondaryTasks() {
+        paidTask?.cancel()
+        paidTask = nil
+        grossingTask?.cancel()
+        grossingTask = nil
     }
 }
 
@@ -279,7 +349,7 @@ struct AllCategoriesView: View {
 
 #Preview("All 24 App Categories") {
     NavigationStack {
-        AllCategoriesView(title: "Danh mục ứng dụng", genres: AppleGenreCatalog.appGenres)
+        AllCategoriesView(title: L10n.text(vi: "Danh mục ứng dụng", en: "App Categories"), genres: AppleGenreCatalog.appGenres)
             .navigationDestination(for: AppleGenre.self) { genre in
                 CategoryDetailView(genre: genre)
             }

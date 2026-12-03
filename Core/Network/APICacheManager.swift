@@ -35,11 +35,121 @@ struct APICacheKey: Hashable, Sendable {
     }
 }
 
+// MARK: - APIRateLimiter
+
+/// Lightweight async concurrency limiter & request pacer protecting Apple's public iTunes API
+/// from rate limits (HTTP 403 / 429):
+/// - Allows up to `maxRSSConcurrent` (default `6`) parallel static CDN RSS requests so initial launch
+///   and category browsing finish in a single round-trip.
+/// - Caps `/lookup` & `/search` calls (`paced == true`) to at most `maxPacedConcurrent` (default `2`)
+///   with a minimum `150ms` spacing between calls.
+actor APIRateLimiter {
+    static let shared = APIRateLimiter()
+
+    private let maxRSSConcurrent: Int
+    private let maxPacedConcurrent: Int
+    private let minLookupSearchSpacing: TimeInterval
+
+    private var activeRSSCount: Int = 0
+    private var rssWaiters: [CheckedContinuation<Void, Never>] = []
+
+    private var activePacedCount: Int = 0
+    private var pacedWaiters: [CheckedContinuation<Void, Never>] = []
+    private var lastPacedRequestDate: Date = .distantPast
+
+    init(
+        maxRSSConcurrent: Int = 6,
+        maxPacedConcurrent: Int = 2,
+        minLookupSearchSpacing: TimeInterval = 0.15
+    ) {
+        self.maxRSSConcurrent = max(1, maxRSSConcurrent)
+        self.maxPacedConcurrent = max(1, maxPacedConcurrent)
+        self.minLookupSearchSpacing = minLookupSearchSpacing
+    }
+
+    /// Executes `operation` using the fast 6-slot CDN pool for RSS or the 2-slot paced pool for `/lookup` & `/search`.
+    func withPermit<T: Sendable>(
+        paced: Bool = false,
+        operation: @Sendable () async throws -> T
+    ) async throws -> T {
+        try Task.checkCancellation()
+        if paced {
+            await acquirePacedSlot()
+        } else {
+            await acquireRSSSlot()
+        }
+        defer {
+            if paced {
+                releasePacedSlot()
+            } else {
+                releaseRSSSlot()
+            }
+        }
+
+        try Task.checkCancellation()
+        if paced {
+            await enforcePacing()
+            try Task.checkCancellation()
+        }
+
+        return try await operation()
+    }
+
+    private func acquireRSSSlot() async {
+        if activeRSSCount < maxRSSConcurrent {
+            activeRSSCount += 1
+            return
+        }
+        await withCheckedContinuation { continuation in
+            rssWaiters.append(continuation)
+        }
+    }
+
+    private func releaseRSSSlot() {
+        if !rssWaiters.isEmpty {
+            let next = rssWaiters.removeFirst()
+            next.resume()
+        } else {
+            activeRSSCount = max(0, activeRSSCount - 1)
+        }
+    }
+
+    private func acquirePacedSlot() async {
+        if activePacedCount < maxPacedConcurrent {
+            activePacedCount += 1
+            return
+        }
+        await withCheckedContinuation { continuation in
+            pacedWaiters.append(continuation)
+        }
+    }
+
+    private func releasePacedSlot() {
+        if !pacedWaiters.isEmpty {
+            let next = pacedWaiters.removeFirst()
+            next.resume()
+        } else {
+            activePacedCount = max(0, activePacedCount - 1)
+        }
+    }
+
+    private func enforcePacing() async {
+        let elapsed = Date().timeIntervalSince(lastPacedRequestDate)
+        if elapsed < minLookupSearchSpacing {
+            let remainingNs = UInt64((minLookupSearchSpacing - elapsed) * 1_000_000_000)
+            try? await Task.sleep(nanoseconds: remainingNs)
+        }
+        lastPacedRequestDate = Date()
+    }
+}
+
 // MARK: - APICacheManager
 
-/// Thread-safe `actor` implementing a 2-tier (Memory + Disk `Caches`) JSON response cache
-/// with a 30-minute TTL and in-flight request deduplication so concurrent views requesting
-/// the same `(feedType, genreId, country, limit)` share a single network `Task`.
+/// Thread-safe `actor` implementing a 2-tier (Memory + Disk `Caches`) JSON response cache with:
+/// - **6-hour TTL** for RSS category/global charts (`rssChartTTL`)
+/// - **24-hour TTL** for `/lookup` full app details (`lookupDetailTTL`)
+/// - **In-flight deduplication** so concurrent callers share a single network `Task`
+/// - **Stale Disk Cache fallback** if Apple returns HTTP 403/429 or network fails
 actor APICacheManager {
     private struct CacheEnvelope: Codable, Sendable {
         let savedAt: Date
@@ -48,7 +158,12 @@ actor APICacheManager {
 
     static let shared = APICacheManager()
 
-    private let ttl: TimeInterval
+    /// 6-hour disk/memory TTL for RSS genre and global charts.
+    static let rssChartTTL: TimeInterval = 6 * 60 * 60
+    /// 24-hour disk/memory TTL for individual `/lookup` app detail payloads.
+    static let lookupDetailTTL: TimeInterval = 24 * 60 * 60
+
+    private let defaultTTL: TimeInterval
     private let cacheDirectoryURL: URL
     private let encoder: JSONEncoder
     private let decoder: JSONDecoder
@@ -57,10 +172,10 @@ actor APICacheManager {
     private var inFlightTasks: [APICacheKey: Task<[AppItem], Error>] = [:]
 
     init(
-        ttl: TimeInterval = 30 * 60, // 30 minutes
+        ttl: TimeInterval = APICacheManager.rssChartTTL,
         subdirectoryName: String = "AppStoreAPICache"
     ) {
-        self.ttl = ttl
+        self.defaultTTL = ttl
 
         let baseCachesURL = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first
             ?? FileManager.default.temporaryDirectory
@@ -80,30 +195,39 @@ actor APICacheManager {
 
     // MARK: - Public API
 
-    /// Returns cached items from Memory or Disk if within TTL; otherwise deduplicates
+    /// Returns cached items from Memory or Disk if within `ttl`; otherwise deduplicates
     /// concurrent requests into a single in-flight `Task`, executes `fetcher`, and persists the result.
+    /// If `fetcher` fails (e.g. HTTP 403/429 rate limit or offline), gracefully falls back to stale
+    /// Disk Cache instead of returning an empty screen.
     func cachedOrFetch(
         for key: APICacheKey,
+        ttl: TimeInterval? = nil,
         fetcher: @escaping @Sendable () async throws -> [AppItem]
     ) async throws -> [AppItem] {
+        let effectiveTTL = ttl ?? defaultTTL
+
         // 1. Fast path: Memory cache hit
-        if let memEntry = memoryCache[key], !isExpired(memEntry.savedAt) {
+        if let memEntry = memoryCache[key], !isExpired(memEntry.savedAt, ttl: effectiveTTL) {
             return memEntry.items
         }
 
-        // 2. Warm path: Disk cache hit
-        if let diskEntry = readFromDisk(for: key) {
-            if !isExpired(diskEntry.savedAt) {
-                memoryCache[key] = diskEntry
-                return diskEntry.items
-            } else {
-                removeDiskFile(for: key)
-            }
+        // 2. Warm path: Disk cache hit (keep reference to stale entry as emergency fallback)
+        let diskEntry = readFromDisk(for: key)
+        if let diskEntry, !isExpired(diskEntry.savedAt, ttl: effectiveTTL) {
+            memoryCache[key] = diskEntry
+            return diskEntry.items
         }
 
         // 3. In-flight deduplication: share an existing network Task if one is already running for this key
         if let existingTask = inFlightTasks[key] {
-            return try await existingTask.value
+            do {
+                return try await existingTask.value
+            } catch {
+                if let stale = diskEntry?.items, !stale.isEmpty {
+                    return stale
+                }
+                throw error
+            }
         }
 
         // 4. Cold path: create and track a single network fetch Task
@@ -116,29 +240,52 @@ actor APICacheManager {
             let items = try await task.value
             inFlightTasks[key] = nil
 
-            // Persist non-empty results to both Memory and Disk
             if !items.isEmpty {
                 let envelope = CacheEnvelope(savedAt: Date(), items: items)
                 memoryCache[key] = envelope
                 writeToDisk(envelope, for: key)
+                return items
+            }
+
+            // Empty live response -> fall back to stale cache if available
+            if let stale = diskEntry?.items, !stale.isEmpty {
+                return stale
             }
             return items
         } catch {
             inFlightTasks[key] = nil
+            // Respect explicit task cancellation immediately
+            if error is CancellationError || Task.isCancelled {
+                throw error
+            }
+            // Rate-limit (403/429) or transient network error -> serve stale disk cache instead of blank UI
+            if let stale = diskEntry?.items, !stale.isEmpty {
+                memoryCache[key] = CacheEnvelope(savedAt: Date(), items: stale)
+                return stale
+            }
             throw error
         }
     }
 
-    /// Reads cached items synchronously within the actor without triggering a network request.
-    func cachedItems(for key: APICacheKey) -> [AppItem]? {
-        if let memEntry = memoryCache[key], !isExpired(memEntry.savedAt) {
+    /// Reads fresh cached items synchronously within the actor without triggering a network request.
+    func cachedItems(for key: APICacheKey, ttl: TimeInterval? = nil) -> [AppItem]? {
+        let effectiveTTL = ttl ?? defaultTTL
+        if let memEntry = memoryCache[key], !isExpired(memEntry.savedAt, ttl: effectiveTTL) {
             return memEntry.items
         }
-        if let diskEntry = readFromDisk(for: key), !isExpired(diskEntry.savedAt) {
+        if let diskEntry = readFromDisk(for: key), !isExpired(diskEntry.savedAt, ttl: effectiveTTL) {
             memoryCache[key] = diskEntry
             return diskEntry.items
         }
         return nil
+    }
+
+    /// Reads disk cache even if expired (used as emergency fallback on HTTP 403/429).
+    func staleCachedItems(for key: APICacheKey) -> [AppItem]? {
+        if let memEntry = memoryCache[key] {
+            return memEntry.items
+        }
+        return readFromDisk(for: key)?.items
     }
 
     /// Saves items explicitly to both Memory and Disk caches.
@@ -165,30 +312,9 @@ actor APICacheManager {
         }
     }
 
-    /// Removes expired JSON files from disk to keep cache storage lean.
-    func pruneExpiredDiskEntries() {
-        guard let files = try? FileManager.default.contentsOfDirectory(
-            at: cacheDirectoryURL,
-            includingPropertiesForKeys: nil
-        ) else {
-            return
-        }
-
-        for fileURL in files where fileURL.pathExtension == "json" {
-            guard let data = try? Data(contentsOf: fileURL),
-                  let envelope = try? decoder.decode(CacheEnvelope.self, from: data) else {
-                try? FileManager.default.removeItem(at: fileURL)
-                continue
-            }
-            if isExpired(envelope.savedAt) {
-                try? FileManager.default.removeItem(at: fileURL)
-            }
-        }
-    }
-
     // MARK: - Private Disk Helpers
 
-    private func isExpired(_ savedAt: Date) -> Bool {
+    private func isExpired(_ savedAt: Date, ttl: TimeInterval) -> Bool {
         Date().timeIntervalSince(savedAt) >= ttl
     }
 
@@ -206,10 +332,5 @@ actor APICacheManager {
         let url = fileURL(for: key)
         guard let data = try? encoder.encode(envelope) else { return }
         try? data.write(to: url, options: .atomic)
-    }
-
-    private func removeDiskFile(for key: APICacheKey) {
-        let url = fileURL(for: key)
-        try? FileManager.default.removeItem(at: url)
     }
 }

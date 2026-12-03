@@ -31,28 +31,31 @@ struct ArcadeView: View {
         dataStore?.isLoadingMoreArcade ?? false
     }
 
+    private var arcadeCategoryPills: [(title: String, symbol: String, tint: Color, genre: AppleGenre?)] {
+        [
+            (L10n.text(vi: "Tất Cả Trò Chơi", en: "All Games"), "square.grid.2x2.fill", Color(red: 0.94, green: 0.34, blue: 0.30), nil),
+            (L10n.text(vi: "Mô Phỏng", en: "Simulation"), "cube.fill", Color(red: 0.25, green: 0.72, blue: 0.95), AppleGenreCatalog.gameGenres.first { $0.id == 7015 }),
+            (L10n.text(vi: "Thẻ Bài", en: "Card"), "suit.club.fill", Color(uiColor: .systemGray2), AppleGenreCatalog.gameGenres.first { $0.id == 7005 }),
+            (L10n.text(vi: "Hành Động", en: "Action"), "flame.fill", Color.orange, AppleGenreCatalog.gameGenres.first { $0.id == 7001 }),
+            (L10n.text(vi: "Phiêu Lưu", en: "Adventure"), "map.fill", Color.green, AppleGenreCatalog.gameGenres.first { $0.id == 7002 }),
+            (L10n.text(vi: "Đố Vui", en: "Puzzle"), "puzzlepiece.extension.fill", Color.purple, AppleGenreCatalog.gameGenres.first { $0.id == 7012 }),
+            (L10n.text(vi: "Đua Xe", en: "Racing"), "flag.checkered", Color.indigo, AppleGenreCatalog.gameGenres.first { $0.id == 7013 }),
+            (L10n.text(vi: "Thể Thao", en: "Sports"), "sportscourt.fill", Color.teal, AppleGenreCatalog.gameGenres.first { $0.id == 7016 })
+        ]
+    }
+
     var body: some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 16) {
-                HStack(alignment: .center) {
-                    Text("Arcade")
-                        .font(.system(size: 34, weight: .bold))
-                        .foregroundStyle(AppStoreColors.primaryText)
+            LazyVStack(alignment: .leading, spacing: 20) {
+                // 1. Full-bleed Edge-to-Edge Apple Arcade Hero (behind status bar, floating avatar)
+                arcadeHeroHeader
+                    .unredacted()
 
-                    Spacer()
+                // 2. Arcade Category Pill Strip ("Tất Cả Trò Chơi", "Mô Phỏng", "Thẻ Bài"...)
+                arcadeCategoryPillStrip
+                    .unredacted()
 
-                    ProfileAvatarButton(onTap: onAccountTap)
-                }
-                .padding(.horizontal, 16)
-                .padding(.top, 4)
-
-                // Hero Banner at top of Arcade tab
-                arcadeHeroBanner
-                    .scrollTransition(.interactive, axis: .vertical) { content, phase in
-                        content
-                            .scaleEffect(phase.isIdentity ? 1.0 : 0.98)
-                    }
-
+                // 3. Top Trò Chơi Arcade + Dynamic Sections
                 ForEach(Array(sections.enumerated()), id: \.element.id) { index, section in
                     StoreSectionRenderer(
                         section: section,
@@ -73,7 +76,7 @@ struct ArcadeView: View {
                             onSelectSeeAll?(
                                 SeeAllAppsRoute(
                                     title: category.name,
-                                    apps: MockData.apps(for: category),
+                                    apps: dataStore?.arcadeGames ?? MockData.arcadeGames,
                                     showRank: false
                                 )
                             )
@@ -99,9 +102,10 @@ struct ArcadeView: View {
                 }
             }
             .appStoreShimmer(isLoading: isInitialLoading)
-            .padding(.top, AppStoreSpacing.xs)
             .padding(.bottom, AppStoreSpacing.xl)
         }
+        .ignoresSafeArea(edges: .top)
+        .scrollIndicators(.hidden)
         .appStoreSoftScrollEdge()
         .background(AppStoreColors.background)
         .toolbarVisibility(.hidden, for: .navigationBar)
@@ -125,88 +129,129 @@ struct ArcadeView: View {
         }
     }
 
-    // MARK: - Arcade Hero Banner
+    // MARK: - 1:1 Authentic iOS 18 Full-Bleed Apple Arcade Hero
 
-    private var arcadeHeroBanner: some View {
-        ZStack(alignment: .bottomLeading) {
-            MeshGradient(
-                width: 3,
-                height: 3,
-                points: [
-                    [0.0, 0.0], [0.5, 0.0], [1.0, 0.0],
-                    [0.0, 0.5], [0.55, 0.45], [1.0, 0.5],
-                    [0.0, 1.0], [0.5, 1.0], [1.0, 1.0]
-                ],
-                colors: [
-                    Color(red: 0.14, green: 0.12, blue: 0.24),
-                    Color(red: 0.30, green: 0.16, blue: 0.52),
-                    Color(red: 0.72, green: 0.16, blue: 0.42),
-                    Color(red: 0.12, green: 0.10, blue: 0.20),
-                    Color(red: 0.28, green: 0.14, blue: 0.48),
-                    Color(red: 0.52, green: 0.12, blue: 0.38),
-                    Color.black,
-                    Color(red: 0.10, green: 0.08, blue: 0.16),
-                    Color(red: 0.18, green: 0.08, blue: 0.24)
-                ]
-            )
+    private var arcadeHeroHeader: some View {
+        VStack(spacing: 0) {
+            ZStack(alignment: .topTrailing) {
+                Image("ArcadeHeroArtwork")
+                    .resizable()
+                    .scaledToFill()
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 360)
+                    .clipped()
+                    .overlay(alignment: .bottom) {
+                        LinearGradient(
+                            stops: [
+                                .init(color: .clear, location: 0.65),
+                                .init(color: AppStoreColors.background.opacity(0.65), location: 0.88),
+                                .init(color: AppStoreColors.background, location: 1.0)
+                            ],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                        .allowsHitTesting(false)
+                    }
 
-            Image("TabArcadeJoystick")
-                .renderingMode(.template)
-                .resizable()
-                .scaledToFit()
-                .frame(width: 112, height: 112)
-                .foregroundStyle(.white.opacity(0.16))
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-                .padding(.top, AppStoreSpacing.lg)
-                .padding(.trailing, AppStoreSpacing.lg)
+                ProfileAvatarButton(onTap: onAccountTap)
+                    .padding(.top, 56)
+                    .padding(.trailing, 18)
+                    .zIndex(2)
+            }
 
-            VStack(alignment: .leading, spacing: AppStoreSpacing.xs) {
-                HStack(spacing: 6) {
-                    Image("TabArcadeJoystick")
-                        .renderingMode(.template)
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: 16, height: 16)
-                        .foregroundStyle(.white)
-
-                    Text("ARCADE")
-                        .appStoreTypography(.eyebrow)
-                        .foregroundStyle(.white.opacity(0.9))
+            // Centered Arcade Lockup + Tagline + Wide Blue CTA + Pricing Caption
+            VStack(spacing: 12) {
+                HStack(spacing: 3) {
+                    Image(systemName: "apple.logo")
+                        .font(.system(size: 19, weight: .semibold))
+                    Text("Arcade")
+                        .font(.system(size: 21, weight: .semibold))
+                        .tracking(-0.3)
                 }
+                .foregroundStyle(AppStoreColors.primaryText)
 
-                Text(L10n.text(vi: "Hơn 200 trò chơi cực vui.", en: "200+ incredibly fun games."))
-                    .appStoreTypography(.editorialTitle)
-                    .foregroundStyle(.white)
+                Text(
+                    L10n.text(
+                        vi: "Không có mua in-app. Không\ncó quảng cáo. Chỉ có niềm vui.",
+                        en: "No In-App Purchases. No Ads.\nJust Fun."
+                    )
+                )
+                .font(.system(size: 26, weight: .bold))
+                .tracking(-0.3)
+                .multilineTextAlignment(.center)
+                .foregroundStyle(AppStoreColors.primaryText)
+                .padding(.horizontal, 20)
 
-                Text(L10n.text(vi: "Không quảng cáo. Không mua in-app.", en: "No ads. No in-app purchases."))
-                    .font(.system(size: 16, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.84))
+                Button {
+                    isShowingTrialAlert = true
+                } label: {
+                    Text(L10n.text(vi: "Chấp nhận ưu đãi", en: "Accept Free Trial"))
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(maxWidth: 274)
+                        .frame(height: 50)
+                        .background(
+                            AppStoreColors.accent,
+                            in: RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        )
+                }
+                .buttonStyle(.plain)
+                .padding(.top, 6)
 
-                HStack(spacing: AppStoreSpacing.sm) {
+                Text(
+                    L10n.text(
+                        vi: "Miễn phí 1 tháng, sau đó là 179.000 đ/tháng.",
+                        en: "1 month free, then $6.99/month."
+                    )
+                )
+                .font(.system(size: 13, weight: .regular))
+                .foregroundStyle(AppStoreColors.secondaryText)
+                .multilineTextAlignment(.center)
+                .padding(.top, 2)
+            }
+            .padding(.top, 2)
+            .padding(.bottom, 6)
+        }
+    }
+
+    // MARK: - Horizontal Arcade Category Pill Strip
+
+    private var arcadeCategoryPillStrip: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 10) {
+                ForEach(arcadeCategoryPills, id: \.title) { pill in
                     Button {
-                        isShowingTrialAlert = true
+                        let games = dataStore?.arcadeGames ?? MockData.arcadeGames
+                        onSelectSeeAll?(
+                            SeeAllAppsRoute(
+                                title: pill.title,
+                                apps: games,
+                                showRank: pill.genre == nil
+                            )
+                        )
                     } label: {
-                        Text(L10n.text(vi: "Chấp nhận ưu đãi", en: "Accept Free Trial"))
-                            .font(.system(size: 15, weight: .bold))
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, AppStoreSpacing.lg)
-                            .padding(.vertical, 9)
-                            .background(AppStoreColors.accent, in: Capsule())
+                        HStack(spacing: 8) {
+                            Image(systemName: pill.symbol)
+                                .font(.system(size: 15, weight: .semibold))
+                                .foregroundStyle(pill.tint)
+
+                            Text(pill.title)
+                                .font(.system(size: 15, weight: .semibold))
+                                .foregroundStyle(AppStoreColors.primaryText)
+                                .lineLimit(1)
+                        }
+                        .padding(.horizontal, 14)
+                        .frame(height: 40)
+                        .background(
+                            AppStoreColors.secondaryBackground,
+                            in: RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        )
                     }
                     .buttonStyle(.plain)
-
-                    Text(L10n.text(vi: "Miễn phí 1 tháng, sau đó là 179.000 đ/tháng.", en: "1 month free, then $6.99/month."))
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.75))
                 }
-                .padding(.top, AppStoreSpacing.xs)
             }
-            .padding(AppStoreSpacing.lg)
+            .padding(.horizontal, AppStoreSpacing.horizontalPadding)
         }
-        .frame(maxWidth: .infinity)
-        .frame(height: 268)
-        .hairlineSquircle(20)
-        .appStoreHorizontalPadding()
     }
 }
 

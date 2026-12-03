@@ -11,7 +11,13 @@ struct AppScreenshotsGalleryView: View {
     let fallbackScreenshots: [ScreenshotMock]
 
     @Namespace private var screenshotNamespace
+    @Environment(\.displayScale) private var displayScale
     @State private var selectedScreenshotIndex: Int?
+    @State private var detectedLandscape: Bool?
+
+    private static let hdTargetSize = CGSize(width: 344, height: 498)
+    private static let portraitCardSize = CGSize(width: 230, height: 498)
+    private static let landscapeCardSize = CGSize(width: 344, height: 194)
 
     init(
         localScreenshotNames: [String] = [],
@@ -38,6 +44,28 @@ struct AppScreenshotsGalleryView: View {
         !screenshotURLs.isEmpty
     }
 
+    private var resolvedCardSize: CGSize {
+        if let firstLocal = validLocalImages.first {
+            return firstLocal.size.width > firstLocal.size.height * 1.15
+                ? Self.landscapeCardSize
+                : Self.portraitCardSize
+        }
+        if let detectedLandscape {
+            return detectedLandscape ? Self.landscapeCardSize : Self.portraitCardSize
+        }
+        if let firstURL = screenshotURLs.first,
+           let cached = ImageCache.shared.cachedMemoryImage(
+               for: firstURL,
+               targetSize: Self.hdTargetSize,
+               scale: displayScale
+           ) {
+            return cached.size.width > cached.size.height * 1.15
+                ? Self.landscapeCardSize
+                : Self.portraitCardSize
+        }
+        return Self.portraitCardSize
+    }
+
     private struct SelectedIndexItem: Identifiable {
         let id: Int
     }
@@ -50,6 +78,8 @@ struct AppScreenshotsGalleryView: View {
     }
 
     var body: some View {
+        let cardSize = resolvedCardSize
+
         VStack(alignment: .leading, spacing: AppStoreSpacing.sm) {
             Text(L10n.text(vi: "Xem trước", en: "Preview"))
                 .appStoreTypography(.sectionTitle)
@@ -64,7 +94,7 @@ struct AppScreenshotsGalleryView: View {
                                 selectedScreenshotIndex = index
                             } label: {
                                 LocalScreenshotCard(uiImage: uiImage)
-                                    .frame(width: 230, height: 498)
+                                    .frame(width: cardSize.width, height: cardSize.height)
                                     .matchedTransitionSource(id: index, in: screenshotNamespace)
                             }
                             .buttonStyle(.plain)
@@ -74,9 +104,13 @@ struct AppScreenshotsGalleryView: View {
                             Button {
                                 selectedScreenshotIndex = index
                             } label: {
-                                RealScreenshotCard(url: url, contentMode: .fill)
-                                    .frame(width: 230, height: 498)
-                                    .matchedTransitionSource(id: index, in: screenshotNamespace)
+                                RealScreenshotCard(
+                                    url: url,
+                                    contentMode: .fill,
+                                    targetSize: Self.hdTargetSize
+                                )
+                                .frame(width: cardSize.width, height: cardSize.height)
+                                .matchedTransitionSource(id: index, in: screenshotNamespace)
                             }
                             .buttonStyle(.plain)
                         }
@@ -86,7 +120,7 @@ struct AppScreenshotsGalleryView: View {
                                 selectedScreenshotIndex = index
                             } label: {
                                 ScreenshotMockCard(screenshot: screenshot)
-                                    .frame(width: 230, height: 498)
+                                    .frame(width: Self.portraitCardSize.width, height: Self.portraitCardSize.height)
                                     .matchedTransitionSource(id: index, in: screenshotNamespace)
                             }
                             .buttonStyle(.plain)
@@ -97,6 +131,28 @@ struct AppScreenshotsGalleryView: View {
             }
             .scrollTargetBehavior(.viewAligned)
             .contentMargins(.horizontal, AppStoreSpacing.horizontalPadding, for: .scrollContent)
+            .animation(.easeOut(duration: 0.2), value: detectedLandscape)
+            .task(id: screenshotURLs.first) {
+                guard let firstURL = screenshotURLs.first, !hasLocalImages else {
+                    detectedLandscape = nil
+                    return
+                }
+                if let cached = ImageCache.shared.cachedMemoryImage(
+                    for: firstURL,
+                    targetSize: Self.hdTargetSize,
+                    scale: displayScale
+                ) {
+                    detectedLandscape = cached.size.width > cached.size.height * 1.15
+                    return
+                }
+                if let loaded = await ImageCache.shared.image(
+                    for: firstURL,
+                    targetSize: Self.hdTargetSize,
+                    scale: displayScale
+                ), !Task.isCancelled {
+                    detectedLandscape = loaded.size.width > loaded.size.height * 1.15
+                }
+            }
 
             // Authentic App Store device caption below preview gallery
             HStack(spacing: 6) {
@@ -143,12 +199,13 @@ private struct LocalScreenshotCard: View {
 private struct RealScreenshotCard: View {
     let url: URL
     let contentMode: ContentMode
+    var targetSize: CGSize = CGSize(width: 344, height: 498)
 
     var body: some View {
         CachedAsyncImage(
             url: url,
             contentMode: contentMode,
-            targetSize: CGSize(width: 230, height: 498)
+            targetSize: targetSize
         ) {
             Color(uiColor: .tertiarySystemFill)
         }

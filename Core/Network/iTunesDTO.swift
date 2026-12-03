@@ -34,12 +34,81 @@ struct MarketingToolsRSSFeed: Decodable, Sendable {
     let results: LossyDecodableArray<MarketingToolsRSSEntry>?
 }
 
+struct MarketingToolsRSSGenre: Decodable, Sendable {
+    let genreId: String?
+    let name: String?
+}
+
 struct MarketingToolsRSSEntry: Decodable, Sendable {
     let id: String?
     let name: String?
     let artistName: String?
     let artworkUrl100: String?
     let url: String?
+    let genres: [MarketingToolsRSSGenre]?
+
+    /// Parses a lightweight `AppItem` directly from Apple Marketing Tools RSS without needing `/lookup`.
+    func toLightweightAppItem(rank: Int, forcedSectionType: AppSectionType? = nil) -> AppItem? {
+        guard let rawName = name?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !rawName.isEmpty else {
+            return nil
+        }
+
+        let resolvedTrackId = id.flatMap(Int.init)
+        let isGameEntry = genres?.contains(where: { genre in
+            if let gid = genre.genreId.flatMap(Int.init), AppleGenreCatalog.isGameGenre(gid) {
+                return true
+            }
+            return genre.name?.localizedCaseInsensitiveContains("game") == true ||
+                genre.name?.localizedCaseInsensitiveContains("trò chơi") == true
+        }) ?? false
+
+        let resolvedSection: AppSectionType = forcedSectionType ?? (isGameEntry ? .game : .app)
+        let themes = AppColorTheme.allCases
+        let themeIndex = abs(resolvedTrackId ?? rawName.hashValue) % themes.count
+        let fallbackTheme = themes[themeIndex]
+
+        let rawCategory = genres?.first(where: { ($0.name?.isEmpty == false) })?.name
+            ?? (resolvedSection == .game ? "Games" : "Apps")
+        let categoryName = AppleGenreCatalog.localizedCategoryName(for: rawCategory)
+        let developerName = artistName?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
+            ?? L10n.text(vi: "Nhà phát triển", en: "Developer")
+
+        let iconURL = artworkUrl100.flatMap {
+            ITunesAppDTO.upgradedAppleImageURL(from: $0, maxDimension: 200)
+        }
+        let storeURL = url.flatMap(URL.init(string:))
+        let stableID = resolvedTrackId.map(ITunesAppDTO.deterministicUUID(for:)) ?? UUID()
+
+        return AppItem(
+            id: stableID,
+            trackId: resolvedTrackId,
+            name: rawName,
+            subtitle: categoryName,
+            developer: developerName,
+            sectionType: resolvedSection,
+            category: categoryName,
+            iconSymbol: resolvedSection == .game ? "gamecontroller.fill" : "app.fill",
+            iconStyle: fallbackTheme,
+            iconURL: iconURL,
+            screenshotURLs: [],
+            storeURL: storeURL,
+            priceValue: 0,
+            defaultAction: .get,
+            hasInAppPurchases: false,
+            isArcade: false,
+            rating: 4.6,
+            ratingCountText: "",
+            ageRating: "4+",
+            chartRank: rank,
+            sizeText: "",
+            languageText: L10n.isVietnamese ? "VI" : "EN",
+            version: "",
+            whatsNew: L10n.text(vi: "Cải thiện hiệu năng và sửa lỗi.", en: "Performance improvements and bug fixes."),
+            description: "\(rawName) — \(developerName).",
+            screenshots: []
+        )
+    }
 }
 
 // MARK: - 2. Classic iTunes RSS DTO (itunes.apple.com/<country>/rss/.../json)
@@ -52,11 +121,128 @@ struct ITunesRSSFeed: Decodable, Sendable {
     let entry: LossyDecodableArray<ITunesRSSEntry>?
 }
 
+struct ITunesRSSLabel: Decodable, Sendable {
+    let label: String?
+}
+
+struct ITunesRSSPriceAttributes: Decodable, Sendable {
+    let amount: String?
+    let currency: String?
+}
+
+struct ITunesRSSPrice: Decodable, Sendable {
+    let label: String?
+    let attributes: ITunesRSSPriceAttributes?
+}
+
+struct ITunesRSSCategoryAttributes: Decodable, Sendable {
+    let imID: String?
+    let label: String?
+
+    enum CodingKeys: String, CodingKey {
+        case imID = "im:id"
+        case label
+    }
+}
+
+struct ITunesRSSCategory: Decodable, Sendable {
+    let attributes: ITunesRSSCategoryAttributes?
+}
+
 struct ITunesRSSEntry: Decodable, Sendable {
     let id: ITunesRSSID?
+    let imName: ITunesRSSLabel?
+    let imArtist: ITunesRSSLabel?
+    let imImage: [ITunesRSSLabel]?
+    let imPrice: ITunesRSSPrice?
+    let category: ITunesRSSCategory?
+    let summary: ITunesRSSLabel?
+
+    enum CodingKeys: String, CodingKey {
+        case id
+        case imName = "im:name"
+        case imArtist = "im:artist"
+        case imImage = "im:image"
+        case imPrice = "im:price"
+        case category
+        case summary
+    }
+
+    /// Parses a lightweight `AppItem` directly from classic iTunes RSS JSON without needing `/lookup`.
+    func toLightweightAppItem(rank: Int, forcedSectionType: AppSectionType? = nil) -> AppItem? {
+        guard let rawName = imName?.label?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !rawName.isEmpty else {
+            return nil
+        }
+
+        let resolvedTrackId = id?.attributes?.imID.flatMap(Int.init)
+        let genreId = category?.attributes?.imID.flatMap(Int.init)
+        let isGameEntry = genreId.map(AppleGenreCatalog.isGameGenre) ??
+            (category?.attributes?.label?.localizedCaseInsensitiveContains("game") == true)
+
+        let resolvedSection: AppSectionType = forcedSectionType ?? (isGameEntry ? .game : .app)
+        let themes = AppColorTheme.allCases
+        let themeIndex = abs(resolvedTrackId ?? rawName.hashValue) % themes.count
+        let fallbackTheme = themes[themeIndex]
+
+        let rawCategory = category?.attributes?.label?.nilIfEmpty
+            ?? (resolvedSection == .game ? "Games" : "Apps")
+        let categoryName = AppleGenreCatalog.localizedCategoryName(for: rawCategory)
+        let developerName = imArtist?.label?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
+            ?? L10n.text(vi: "Nhà phát triển", en: "Developer")
+
+        // Upgrade RSS icon URL (typically 100x100bb) to crisp 200x200bb
+        let rawIconString = imImage?.last?.label ?? imImage?.first?.label
+        let iconURL = rawIconString.flatMap {
+            ITunesAppDTO.upgradedAppleImageURL(from: $0, maxDimension: 200)
+        }
+        let storeURL = id?.label.flatMap(URL.init(string:))
+
+        let resolvedPrice = imPrice?.attributes?.amount.flatMap(Double.init) ?? 0
+        let resolvedAction: AppActionState = {
+            if resolvedPrice > 0, let formatted = imPrice?.label?.trimmingCharacters(in: .whitespacesAndNewlines), !formatted.isEmpty {
+                return .price(formatted)
+            }
+            return .get
+        }()
+
+        let cleanDesc = summary?.label?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
+            ?? "\(rawName) — \(developerName)."
+        let stableID = resolvedTrackId.map(ITunesAppDTO.deterministicUUID(for:)) ?? UUID()
+
+        return AppItem(
+            id: stableID,
+            trackId: resolvedTrackId,
+            name: rawName,
+            subtitle: categoryName,
+            developer: developerName,
+            sectionType: resolvedSection,
+            category: categoryName,
+            iconSymbol: resolvedSection == .game ? "gamecontroller.fill" : "app.fill",
+            iconStyle: fallbackTheme,
+            iconURL: iconURL,
+            screenshotURLs: [],
+            storeURL: storeURL,
+            priceValue: resolvedPrice,
+            defaultAction: resolvedAction,
+            hasInAppPurchases: false,
+            isArcade: false,
+            rating: 4.6,
+            ratingCountText: "",
+            ageRating: "4+",
+            chartRank: rank,
+            sizeText: "",
+            languageText: L10n.isVietnamese ? "VI" : "EN",
+            version: "",
+            whatsNew: L10n.text(vi: "Cải thiện hiệu năng và sửa lỗi.", en: "Performance improvements and bug fixes."),
+            description: cleanDesc,
+            screenshots: []
+        )
+    }
 }
 
 struct ITunesRSSID: Decodable, Sendable {
+    let label: String?
     let attributes: ITunesRSSIDAttributes?
 }
 
@@ -65,6 +251,12 @@ struct ITunesRSSIDAttributes: Decodable, Sendable {
 
     enum CodingKeys: String, CodingKey {
         case imID = "im:id"
+    }
+}
+
+private extension String {
+    var nilIfEmpty: String? {
+        isEmpty ? nil : self
     }
 }
 
@@ -138,7 +330,7 @@ struct ITunesAppDTO: Decodable, Sendable {
             ? (screenshotUrls ?? [])
             : (ipadScreenshotUrls ?? [])
         let resolvedScreenshotURLs = rawScreenshotStrings
-            .prefix(8)
+            .prefix(10)
             .compactMap { Self.upgradedAppleImageURL(from: $0, maxDimension: 1920) }
 
         let resolvedPrice = price ?? 0
@@ -236,7 +428,7 @@ struct ITunesAppDTO: Decodable, Sendable {
     /// Upgrades Apple CDN (`mzstatic.com`) artwork and screenshot thumbnail URLs
     /// (e.g. `320x480bb.jpg`, `406x228bb.jpg`, `392x696bb.png`) to crisp Retina resolution
     /// while preserving original aspect ratio via Apple's bounding-box (`bb`) transform.
-    private static func upgradedAppleImageURL(from rawString: String, maxDimension: Int) -> URL? {
+    static func upgradedAppleImageURL(from rawString: String, maxDimension: Int) -> URL? {
         let trimmed = rawString.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return nil }
         guard trimmed.contains("mzstatic.com") else { return URL(string: trimmed) }
@@ -250,7 +442,7 @@ struct ITunesAppDTO: Decodable, Sendable {
         return URL(string: upgraded) ?? URL(string: trimmed)
     }
 
-    private static func deterministicUUID(for trackId: Int) -> UUID {
+    static func deterministicUUID(for trackId: Int) -> UUID {
         let hex = String(format: "00000000-0000-4000-8000-%012llX", UInt64(abs(trackId)))
         return UUID(uuidString: hex) ?? UUID()
     }

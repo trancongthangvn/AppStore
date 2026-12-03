@@ -16,6 +16,7 @@ struct SearchView: View {
     @State private var isSearching = false
     @State private var currentSearchLimit = 20
     @State private var isLoadingMoreResults = false
+    @FocusState private var isSearchFocused: Bool
 
     init(
         initialSearchText: String = "",
@@ -302,42 +303,110 @@ struct SearchView: View {
         currentSearchLimit < 60
     }
 
+    private var isSearchActive: Bool {
+        isSearchFocused || !trimmedQuery.isEmpty
+    }
+
     var body: some View {
-        Group {
-            if trimmedQuery.isEmpty {
-                ScrollView {
-                    discoverContent
-                        .padding(.top, AppStoreSpacing.xs)
-                        .padding(.bottom, AppStoreSpacing.xxl)
+        VStack(spacing: 0) {
+            // Inline Search Header matching Today / Games / Apps 1:1 ("Tìm kiếm" + Avatar on exact same row)
+            VStack(spacing: 10) {
+                if !isSearchActive {
+                    HStack(alignment: .center) {
+                        Text(L10n.text(vi: "Tìm kiếm", en: "Search"))
+                            .font(.system(size: 34, weight: .bold))
+                            .foregroundStyle(AppStoreColors.primaryText)
+
+                        Spacer()
+
+                        ProfileAvatarButton(onTap: onAccountTap)
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.top, 8)
+                    .transition(.opacity.combined(with: .move(edge: .top)))
                 }
-                .appStoreSoftScrollEdge()
-            } else if isSearching && completedQuery != trimmedQuery {
-                ProgressView(L10n.text(vi: "Đang tìm kiếm...", en: "Searching..."))
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else if displayedSearchResults.isEmpty {
-                ContentUnavailableView.search(text: searchText)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else {
-                ScrollView {
-                    searchResultsContent
-                        .padding(.vertical, AppStoreSpacing.md)
+
+                // Native iOS App Store Search Field
+                HStack(spacing: 8) {
+                    HStack(spacing: 6) {
+                        Image(systemName: "magnifyingglass")
+                            .font(.system(size: 16, weight: .medium))
+                            .foregroundStyle(AppStoreColors.secondaryText)
+
+                        TextField(
+                            L10n.text(vi: "Trò chơi, ứng dụng, câu chuyện, v.v.", en: "Games, Apps, Stories, and More"),
+                            text: $searchText
+                        )
+                        .font(.system(size: 16))
+                        .foregroundStyle(AppStoreColors.primaryText)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .submitLabel(.search)
+                        .focused($isSearchFocused)
+
+                        if !searchText.isEmpty {
+                            Button {
+                                searchText = ""
+                            } label: {
+                                Image(systemName: "xmark.circle.fill")
+                                    .font(.system(size: 16))
+                                    .foregroundStyle(AppStoreColors.secondaryText)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    .padding(.horizontal, 10)
+                    .frame(height: 36)
+                    .background(
+                        Color(uiColor: .tertiarySystemFill),
+                        in: RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    )
+
+                    if isSearchActive {
+                        Button(L10n.text(vi: "Hủy", en: "Cancel")) {
+                            withAnimation(.easeOut(duration: 0.2)) {
+                                searchText = ""
+                                isSearchFocused = false
+                            }
+                        }
+                        .font(.system(size: 17))
+                        .foregroundStyle(AppStoreColors.accent)
+                        .transition(.move(edge: .trailing).combined(with: .opacity))
+                    }
                 }
-                .appStoreSoftScrollEdge()
+                .padding(.horizontal, 16)
+                .padding(.top, isSearchActive ? 8 : 0)
+                .padding(.bottom, 10)
+            }
+            .animation(.easeOut(duration: 0.2), value: isSearchActive)
+
+            Group {
+                if trimmedQuery.isEmpty {
+                    ScrollView {
+                        discoverContent
+                            .padding(.top, AppStoreSpacing.xs)
+                            .padding(.bottom, AppStoreSpacing.xxl)
+                    }
+                    .scrollDismissesKeyboard(.interactively)
+                    .appStoreSoftScrollEdge()
+                } else if isSearching && completedQuery != trimmedQuery {
+                    ProgressView(L10n.text(vi: "Đang tìm kiếm...", en: "Searching..."))
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else if displayedSearchResults.isEmpty {
+                    ContentUnavailableView.search(text: searchText)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else {
+                    ScrollView {
+                        searchResultsContent
+                            .padding(.vertical, AppStoreSpacing.md)
+                    }
+                    .scrollDismissesKeyboard(.interactively)
+                    .appStoreSoftScrollEdge()
+                }
             }
         }
         .background(AppStoreColors.background)
-        .navigationTitle(L10n.text(vi: "Tìm kiếm", en: "Search"))
-        .navigationBarTitleDisplayMode(.large)
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                ProfileAvatarButton(onTap: onAccountTap)
-            }
-        }
-        .searchable(
-            text: $searchText,
-            placement: .automatic,
-            prompt: "Trò chơi, ứng dụng, câu chuyện, v.v."
-        )
+        .toolbarVisibility(.hidden, for: .navigationBar)
         .onChange(of: trimmedQuery) { _, newValue in
             currentSearchLimit = 20
             if newValue.isEmpty {
@@ -369,6 +438,7 @@ struct SearchView: View {
                 guard !Task.isCancelled, trimmedQuery == query else { return }
                 liveSearchResults = results
                 completedQuery = query
+                prefetchSearchArtwork(for: results)
             } else {
                 liveSearchResults = filteredApps
                 completedQuery = query
@@ -566,8 +636,19 @@ struct SearchView: View {
             currentSearchLimit = nextLimit
             liveSearchResults = results
             completedQuery = query
+            prefetchSearchArtwork(for: results)
         }
         isLoadingMoreResults = false
+    }
+
+    /// Prefetches icons + first 3 mini screenshots of the top 5 search results for instant rendering.
+    private func prefetchSearchArtwork(for results: [AppItem]) {
+        let topFive = Array(results.prefix(5))
+        let iconURLs = topFive.compactMap(\.iconURL)
+        ImageCache.shared.prefetch(urls: iconURLs, targetSize: CGSize(width: 62, height: 62))
+
+        let miniShotURLs = topFive.flatMap { Array($0.screenshotURLs.prefix(3)) }
+        ImageCache.shared.prefetch(urls: miniShotURLs, targetSize: CGSize(width: 120, height: 176))
     }
 }
 
