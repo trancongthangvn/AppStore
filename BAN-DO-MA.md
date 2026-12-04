@@ -144,3 +144,4 @@
 ## Do toc do tai (04/12/2026)
 - `AppPreviewVideoService.fetch` chi tim `videoUrl` trong phan moi nhan (khong quet lai ca bo dem). Do tren may: them tam `print` + `devicectl device process launch --console`.
 - Dang nhap la TUY CHON (CEO 04/12/2026): khong co man chan. Bang Top App: iTunes RSS truoc, Marketing Tools du phong (hay treo). Ke vo han: tai san 3 ke, tai tiep khi con 3 ke.
+- Day App Store Connect: `set -a; . ~/.alodev/asc-appstore.env; set +a; scripts/deploy-tf.sh` (bundle appstore.people.vn ghi de luc archive; build gan nhat 3, 04/12/2026).
