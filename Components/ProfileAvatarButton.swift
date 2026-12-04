@@ -37,12 +37,19 @@ struct ProfileAvatarButton: View {
     private func avatarButton(action: @escaping () -> Void) -> some View {
         Button(action: action) {
             ZStack {
-                Circle()
-                    .fill(Color(uiColor: .secondarySystemFill))
+                // Chữ cái tên chỉ hiện khi đã đăng nhập; chưa đăng nhập hiện hình người mặc định.
+                if let user = auth?.user {
+                    Circle()
+                        .fill(Color(uiColor: .secondarySystemFill))
 
-                Text(auth?.user?.initials ?? initials)
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.9))
+                    Text(user.initials)
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.9))
+                } else {
+                    Image(systemName: "person.crop.circle.fill")
+                        .resizable()
+                        .foregroundStyle(Color(uiColor: .systemGray3))
+                }
             }
             .frame(width: TodayPixelSpec.avatarSize, height: TodayPixelSpec.avatarSize)
             .frame(minWidth: 44, minHeight: 44)
