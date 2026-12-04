@@ -143,3 +143,4 @@
 
 ## Do toc do tai (04/12/2026)
 - `AppPreviewVideoService.fetch` chi tim `videoUrl` trong phan moi nhan (khong quet lai ca bo dem). Do tren may: them tam `print` + `devicectl device process launch --console`.
+- Dang nhap bat buoc (04/12/2026): goc `App/AppStoreApp.swift` hien `AuthSheetView(isGate: true)` khi `!authSession.isSignedIn`, nguoc lai `MainTabView`.

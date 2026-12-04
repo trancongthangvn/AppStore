@@ -131,7 +131,7 @@ final class AuthSession {
         Keychain.write(Self.tokenKey, ok.token)
         UserDefaults.standard.set(try? JSONEncoder().encode(ok.user), forKey: Self.userKey)
         user = ok.user
-        UserDefaults.standard.removeObject(forKey: Self.noticeKey)
+        notice = nil // didSet xóa luôn lý do đã lưu, không hiện lại sau khi đăng nhập
         await syncEntitlements()
     }
 }
