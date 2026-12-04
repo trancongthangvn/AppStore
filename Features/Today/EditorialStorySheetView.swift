@@ -10,8 +10,15 @@ struct EditorialStoryDetailView: View {
     var onSelectApp: ((AppItem) -> Void)? = nil
 
     @Environment(\.dismiss) private var dismiss
+    @State private var scrollOffset: CGFloat = 0
+    @State private var dragY: CGFloat = 0
+    @State private var isDraggingToDismiss = false
 
     private let baseHeroHeight: CGFloat = 400
+    private let dismissDistance: CGFloat = 130
+
+    /// 0...1 progress of the pull-down gesture.
+    private var dragProgress: CGFloat { min(1, max(0, dragY / 400)) }
 
     var body: some View {
         ZStack(alignment: .topTrailing) {
@@ -40,6 +47,10 @@ struct EditorialStoryDetailView: View {
                 .padding(.bottom, AppStoreSpacing.xxl)
             }
             .appStoreSoftScrollEdge()
+            .scrollDisabled(isDraggingToDismiss)
+            .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, new in
+                scrollOffset = new
+            }
             .ignoresSafeArea(edges: .top)
             .background(AppStoreColors.background)
 
@@ -60,6 +71,30 @@ struct EditorialStoryDetailView: View {
             .accessibilityLabel("Close story")
         }
         .toolbar(.hidden, for: .navigationBar)
+        // Pull down from the top to dismiss: the card follows the finger and shrinks, like the original.
+        .clipShape(RoundedRectangle(cornerRadius: 12 + dragProgress * 40, style: .continuous))
+        .scaleEffect(1 - dragProgress * 0.14, anchor: .top)
+        .offset(y: dragY * 0.6)
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 8)
+                .onChanged { value in
+                    if !isDraggingToDismiss {
+                        guard scrollOffset <= 1, value.translation.height > 0,
+                              value.translation.height > abs(value.translation.width) else { return }
+                        isDraggingToDismiss = true
+                    }
+                    dragY = max(0, value.translation.height)
+                }
+                .onEnded { value in
+                    guard isDraggingToDismiss else { return }
+                    isDraggingToDismiss = false
+                    if dragY > dismissDistance || value.predictedEndTranslation.height > 520 {
+                        dismiss()
+                    } else {
+                        withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { dragY = 0 }
+                    }
+                }
+        )
     }
 
     // MARK: - Sticky Stretch Full-Bleed Hero Header
@@ -150,7 +185,7 @@ struct EditorialStoryDetailView: View {
 
     private var featuredAppsSection: some View {
         VStack(alignment: .leading, spacing: AppStoreSpacing.sm) {
-            Text(item.featuredApps.count == 1 ? "Featured App" : "Featured in This Story")
+            Text(item.featuredApps.count == 1 ? L10n.text(vi: "Ứng Dụng Nổi Bật", en: "Featured App") : L10n.text(vi: "Trong Câu Chuyện Này", en: "Featured in This Story"))
                 .appStoreTypography(.sectionTitle)
                 .foregroundStyle(AppStoreColors.primaryText)
                 .appStoreHorizontalPadding()

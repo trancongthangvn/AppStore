@@ -1,35 +1,30 @@
 import SwiftUI
 
-/// Dynamic, infinitely scrollable Games tab powered by `StoreSectionRenderer` and `AppStoreDataStore`.
+/// Finite Games tab powered by `StoreSectionRenderer` and `StoreManager`.
 /// Automatically pre-fetches 3 new varied game sections when scrolling within 2 sections of the bottom.
 struct GamesView: View {
     var onAccountTap: (() -> Void)? = nil
     var onSelectApp: ((AppItem) -> Void)? = nil
     var onSelectSeeAll: ((SeeAllAppsRoute) -> Void)? = nil
     var onSelectGenre: ((AppleGenre) -> Void)? = nil
-    var onSelectAllCategories: ((AllCategoriesRoute) -> Void)? = nil
 
-    @Environment(AppStoreDataStore.self) private var dataStore: AppStoreDataStore?
+    @Environment(StoreManager.self) private var storeManager: StoreManager?
     @State private var selectedEditorial: EditorialItem?
 
     private var sections: [StoreSection] {
-        if let live = dataStore?.gamesSections, !live.isEmpty {
-            return live
+        if let live = storeManager?.gamesSections, !live.isEmpty {
+            return live + (storeManager?.moreShelves[.games] ?? [])
         }
         return [
             StoreSection(kind: .categoryPills(AppleGenreCatalog.gameGenres.map(AppCategoryItem.init(genre:)))),
             StoreSection(kind: .featuredBanners(MockData.gamesFeaturedBanners)),
             StoreSection(kind: .rankedShelf(title: L10n.text(vi: "Top Trò Chơi Miễn Phí", en: "Top Free Games"), subtitle: nil, apps: MockData.topFreeGames)),
-            StoreSection(kind: .inAppEvents(title: L10n.text(vi: "Các Sự Kiện Đặc Sắc Trong Game", en: "Events You Might Like"), subtitle: L10n.text(vi: "Đang diễn ra", en: "Happening now"), events: MockData.gameInAppEvents))
+            StoreSection(kind: .inAppEvents(title: L10n.text(vi: "Sự Kiện Đặc Sắc Trong Trò Chơi", en: "Events You Might Like"), subtitle: L10n.text(vi: "Đang diễn ra", en: "Happening now"), events: MockData.gameInAppEvents))
         ]
     }
 
     private var isInitialLoading: Bool {
-        dataStore?.isInitialLoading ?? false
-    }
-
-    private var isLoadingMore: Bool {
-        dataStore?.isLoadingMoreGames ?? false
+        storeManager?.isInitialLoading ?? false
     }
 
     var body: some View {
@@ -44,10 +39,10 @@ struct GamesView: View {
 
                     ProfileAvatarButton(onTap: onAccountTap)
                 }
-                .padding(.horizontal, 16)
-                .padding(.top, 4)
+                .padding(.horizontal, TodayPixelSpec.horizontalPadding)
+                .padding(.top, TodayPixelSpec.headerTopPadding)
 
-                ForEach(Array(sections.enumerated()), id: \.element.id) { index, section in
+                ForEach(sections) { section in
                     StoreSectionRenderer(
                         section: section,
                         onSelectApp: { app in
@@ -61,55 +56,28 @@ struct GamesView: View {
                             onSelectSeeAll?(route)
                         },
                         onSelectCategory: { category in
-                            if let genre = category.appleGenre {
-                                onSelectGenre?(genre)
-                            } else {
-                                onSelectSeeAll?(
-                                    SeeAllAppsRoute(
-                                        title: category.name,
-                                        apps: MockData.apps(for: category),
-                                        showRank: false
-                                    )
-                                )
-                            }
-                        },
-                        onSeeAllCategories: {
-                            onSelectAllCategories?(
-                                AllCategoriesRoute(
-                                    title: L10n.text(vi: "Danh mục trò chơi", en: "Game Categories"),
-                                    genres: AppleGenreCatalog.gameGenres
-                                )
-                            )
+                            if let genre = category.appleGenre { onSelectGenre?(genre) }
                         }
                     )
-                    .onAppear {
-                        if index >= sections.count - 2 {
-                            Task {
-                                await dataStore?.loadMoreGamesSections()
-                            }
-                        }
-                    }
                 }
 
-                if isLoadingMore {
-                    HStack {
-                        Spacer()
-                        ProgressView()
-                            .controlSize(.regular)
-                        Spacer()
-                    }
-                    .padding(.vertical, AppStoreSpacing.md)
-                }
+                Color.clear.frame(height: 1)
+                    .onAppear { storeManager?.loadMoreShelves(.games) }
+
+                StoreFooterView(kind: .games)
+
             }
             .appStoreShimmer(isLoading: isInitialLoading)
             .padding(.top, AppStoreSpacing.xs)
             .padding(.bottom, AppStoreSpacing.xl)
         }
         .appStoreSoftScrollEdge()
+        .statusBarScrim()
         .background(AppStoreColors.background)
+        .navigationTitle(L10n.text(vi: "Trò chơi", en: "Games"))
         .toolbarVisibility(.hidden, for: .navigationBar)
         .refreshable {
-            await dataStore?.refresh()
+            await storeManager?.refresh()
         }
         .sheet(item: $selectedEditorial) { editorial in
             EditorialStorySheetView(item: editorial) { app in
@@ -119,33 +87,6 @@ struct GamesView: View {
     }
 
     private func makeSeeAllRoute(title: String, apps: [AppItem], section: StoreSection) -> SeeAllAppsRoute {
-        if title == L10n.text(vi: "Top Trò Chơi Miễn Phí", en: "Top Free Games") {
-            return SeeAllAppsRoute(
-                title: L10n.text(vi: "Top Trò Chơi", en: "Top Games"),
-                apps: dataStore?.topFreeGames ?? apps,
-                showRank: true,
-                chartScope: .globalGames,
-                initialChartType: .topFree
-            )
-        }
-        if title == L10n.text(vi: "Top Trò Chơi Trả Phí", en: "Top Paid Games") {
-            return SeeAllAppsRoute(
-                title: L10n.text(vi: "Top Trò Chơi", en: "Top Games"),
-                apps: dataStore?.topPaidGames ?? apps,
-                showRank: true,
-                chartScope: .globalGames,
-                initialChartType: .topPaid
-            )
-        }
-        if title == L10n.text(vi: "Top Doanh Thu Cao", en: "Top Grossing") {
-            return SeeAllAppsRoute(
-                title: L10n.text(vi: "Top Trò Chơi", en: "Top Games"),
-                apps: dataStore?.topGrossingGames ?? apps,
-                showRank: true,
-                chartScope: .globalGames,
-                initialChartType: .topGrossing
-            )
-        }
         let showRank: Bool = {
             if case .rankedShelf = section.kind { return true }
             return false
@@ -173,7 +114,7 @@ private struct GamesPreviewWrapper: View {
             }
         }
         .environment(AppDownloadStore())
-        .environment(AppStoreDataStore())
+        .environment(StoreManager())
     }
 }
 

@@ -21,30 +21,25 @@ struct GetButton: View {
     let appID: UUID
     let initialState: AppActionState
     let hasInAppPurchases: Bool
-    let isCustomApp: Bool
-    let testFlightURL: URL?
-    let customURLScheme: String?
+    let launchMode: CustomLaunchMode?
+    let app: AppItem?
     let style: GetButtonStyle
     let showIAPCaption: Bool
     let onOpen: (() -> Void)?
 
     @Environment(AppDownloadStore.self) private var downloadStore: AppDownloadStore?
+    @Environment(StoreManager.self) private var storeManager: StoreManager?
     @Environment(\.openURL) private var openURL
-    @Environment(\.scenePhase) private var scenePhase
 
     // Local fallback state when rendered in an isolated preview without an injected store
     @State private var fallbackStore = AppDownloadStore()
     @State private var isSpinnerRotating = false
     @State private var startImpactTrigger = 0
-    @State private var isCustomAppInstalled = false
 
     init(
         appID: UUID = UUID(),
         initialState: AppActionState,
         hasInAppPurchases: Bool = false,
-        isCustomApp: Bool = false,
-        testFlightURL: URL? = nil,
-        customURLScheme: String? = nil,
         style: GetButtonStyle = .tinted,
         showIAPCaption: Bool = false,
         onOpen: (() -> Void)? = nil
@@ -52,9 +47,8 @@ struct GetButton: View {
         self.appID = appID
         self.initialState = initialState
         self.hasInAppPurchases = hasInAppPurchases
-        self.isCustomApp = isCustomApp
-        self.testFlightURL = testFlightURL
-        self.customURLScheme = customURLScheme
+        self.launchMode = nil
+        self.app = nil
         self.style = style
         self.showIAPCaption = showIAPCaption
         self.onOpen = onOpen
@@ -69,9 +63,13 @@ struct GetButton: View {
         self.appID = app.id
         self.initialState = app.defaultAction
         self.hasInAppPurchases = app.hasInAppPurchases
-        self.isCustomApp = app.isCustomApp
-        self.testFlightURL = app.testFlightURL
-        self.customURLScheme = app.customURLScheme
+        var mode = app.isCustomApp ? app.launchMode : nil
+        #if targetEnvironment(simulator)
+        // Simulator has no TestFlight: "Nhận" on a Custom App runs the fake download -> "Mở".
+        if case .externalTestFlight = mode { mode = nil }
+        #endif
+        self.launchMode = mode
+        self.app = app
         self.style = style
         self.showIAPCaption = showIAPCaption
         self.onOpen = onOpen
@@ -81,20 +79,17 @@ struct GetButton: View {
         downloadStore ?? fallbackStore
     }
 
-    private var resolvedCustomSchemeURL: URL? {
-        guard isCustomApp,
-              let scheme = customURLScheme?.trimmingCharacters(in: .whitespacesAndNewlines),
-              !scheme.isEmpty else {
-            return nil
-        }
-        return URL(string: scheme)
-    }
-
+    /// Custom Apps never use the simulated download: `.embedded` is always "Mở";
+    /// `.externalTestFlight` stays locked on "Nhận" until its URL scheme is detected as installed.
     private var actionState: AppActionState {
-        if isCustomApp && isCustomAppInstalled {
+        switch launchMode {
+        case .embedded:
             return .open
+        case .externalTestFlight:
+            return storeManager?.installedAppIDs.contains(appID) == true ? .open : .get
+        case nil:
+            return activeStore.state(for: appID, fallback: initialState)
         }
-        return activeStore.state(for: appID, fallback: initialState)
     }
 
     private var isPreparingDownload: Bool {
@@ -116,26 +111,19 @@ struct GetButton: View {
                 Text(
                     style == .onDark
                         ? L10n.text(vi: "Mua in-app", en: "In-App Purchases")
-                        : L10n.text(vi: "Mua\nin-app", en: "In-App\nPurchases")
+                        : L10n.text(vi: "Mua in-app", en: "In-App\nPurchases")
                 )
                     .font(.system(size: style == .onDark ? TodayPixelSpec.iapCaptionFontSize : 8.5, weight: .regular))
                     .lineSpacing(0.5)
                     .multilineTextAlignment(.center)
                     .foregroundStyle(iapCaptionColor)
+                    .lineLimit(style == .onDark ? 1 : 2)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, style == .onDark ? 0 : 2)
                     .transition(.opacity.combined(with: .scale(scale: 0.9)))
             }
         }
         .fixedSize()
-        .onAppear {
-            refreshCustomAppInstallationStatus()
-        }
-        .onChange(of: scenePhase) { _, newPhase in
-            if newPhase == .active {
-                refreshCustomAppInstallationStatus()
-            }
-        }
     }
 
     @ViewBuilder
@@ -321,38 +309,45 @@ struct GetButton: View {
 
     // MARK: - Interaction
 
-    private func refreshCustomAppInstallationStatus() {
-        guard let url = resolvedCustomSchemeURL else {
-            isCustomAppInstalled = false
-            return
-        }
-        isCustomAppInstalled = UIApplication.shared.canOpenURL(url)
-    }
-
     private func handleTap() {
+        switch launchMode {
+        case .embedded:
+            startImpactTrigger += 1
+            if let app { storeManager?.activeEmbeddedApp = app }
+            onOpen?()
+            return
+
+        case .externalTestFlight(let testFlightURL, let urlScheme):
+            startImpactTrigger += 1
+            if actionState == .open, let url = Self.launchURL(scheme: urlScheme) {
+                openURL(url)
+                onOpen?()
+            } else {
+                openURL(testFlightURL)
+            }
+            return
+
+        case nil:
+            break
+        }
+
         switch actionState {
         case .get, .price, .cloud:
             startImpactTrigger += 1
-            if isCustomApp, let testFlightURL {
-                #if targetEnvironment(simulator)
-                // On Simulator (no TestFlight app), keep simulated download animation for UI testing
-                activeStore.startDownload(for: appID, initialState: initialState)
-                #else
-                openURL(testFlightURL)
-                #endif
-            } else {
-                activeStore.startDownload(for: appID, initialState: initialState)
-            }
+            activeStore.startDownload(for: appID, initialState: initialState)
         case .downloading:
             startImpactTrigger += 1
             activeStore.cancelDownload(for: appID, initialState: initialState)
         case .open:
             startImpactTrigger += 1
-            if isCustomApp, let url = resolvedCustomSchemeURL, UIApplication.shared.canOpenURL(url) {
-                openURL(url)
-            }
             onOpen?()
         }
+    }
+
+    private static func launchURL(scheme: String) -> URL? {
+        let trimmed = scheme.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        return URL(string: "\(trimmed)://open?from=appstoreclone")
     }
 }
 

@@ -2,15 +2,26 @@ import SwiftUI
 
 @main
 struct AppStoreApp: App {
+    init() {
+        // System-managed HTTP + image disk cache (replaces the old manual JSON/disk caches).
+        URLCache.shared = URLCache(memoryCapacity: 50 * 1024 * 1024, diskCapacity: 200 * 1024 * 1024)
+    }
+
     @State private var downloadStore = AppDownloadStore()
-    @State private var dataStore = AppStoreDataStore()
+    @State private var storeManager = StoreManager()
+    @State private var authSession = AuthSession()
 
     var body: some Scene {
         WindowGroup {
             MainTabView()
                 .tint(AppStoreColors.accent)
                 .environment(downloadStore)
-                .environment(dataStore)
+                .environment(storeManager)
+                .environment(authSession)
+                // `appstoreclone://` from a standalone Custom App: stay on the clone so the user can tap "Mở".
+                .onOpenURL { _ in
+                    storeManager.refreshInstallStates()
+                }
         }
     }
 }
@@ -19,5 +30,5 @@ struct AppStoreApp: App {
     MainTabView()
         .tint(AppStoreColors.accent)
         .environment(AppDownloadStore())
-        .environment(AppStoreDataStore())
+        .environment(StoreManager())
 }

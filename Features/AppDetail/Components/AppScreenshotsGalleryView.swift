@@ -9,7 +9,11 @@ struct AppScreenshotsGalleryView: View {
     let localScreenshotNames: [String]
     let screenshotURLs: [URL]
     let fallbackScreenshots: [ScreenshotMock]
+    /// App whose App Preview video (if any) leads the gallery, like the App Store.
+    let previewVideoApp: AppItem?
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var previewVideoURL: URL?
     @Namespace private var screenshotNamespace
     @Environment(\.displayScale) private var displayScale
     @State private var selectedScreenshotIndex: Int?
@@ -22,8 +26,10 @@ struct AppScreenshotsGalleryView: View {
     init(
         localScreenshotNames: [String] = [],
         screenshotURLs: [URL] = [],
-        screenshots: [ScreenshotMock]
+        screenshots: [ScreenshotMock],
+        previewVideoApp: AppItem? = nil
     ) {
+        self.previewVideoApp = previewVideoApp
         self.localScreenshotNames = localScreenshotNames
         self.screenshotURLs = screenshotURLs
         self.fallbackScreenshots = screenshots
@@ -54,11 +60,7 @@ struct AppScreenshotsGalleryView: View {
             return detectedLandscape ? Self.landscapeCardSize : Self.portraitCardSize
         }
         if let firstURL = screenshotURLs.first,
-           let cached = ImageCache.shared.cachedMemoryImage(
-               for: firstURL,
-               targetSize: Self.hdTargetSize,
-               scale: displayScale
-           ) {
+           let cached = ImageCache.shared.cachedMemoryImage(for: firstURL) {
             return cached.size.width > cached.size.height * 1.15
                 ? Self.landscapeCardSize
                 : Self.portraitCardSize
@@ -100,6 +102,16 @@ struct AppScreenshotsGalleryView: View {
                             .buttonStyle(.plain)
                         }
                     } else if hasRealURLs {
+                        if let previewVideoURL, let poster = screenshotURLs.first {
+                            ZStack {
+                                RealScreenshotCard(url: poster, contentMode: .fill, targetSize: Self.hdTargetSize)
+                                AppPreviewVideoPlayer(url: previewVideoURL)
+                            }
+                            .frame(width: cardSize.width, height: cardSize.height)
+                            .clipShape(.rect(cornerRadius: 18, style: .continuous))
+                            .transition(.opacity)
+                        }
+
                         ForEach(Array(screenshotURLs.enumerated()), id: \.offset) { index, url in
                             Button {
                                 selectedScreenshotIndex = index
@@ -132,24 +144,28 @@ struct AppScreenshotsGalleryView: View {
             .scrollTargetBehavior(.viewAligned)
             .contentMargins(.horizontal, AppStoreSpacing.horizontalPadding, for: .scrollContent)
             .animation(.easeOut(duration: 0.2), value: detectedLandscape)
+            .animation(.easeOut(duration: 0.25), value: previewVideoURL)
+            .task(id: previewVideoApp?.trackId) {
+                guard let app = previewVideoApp,
+                      !app.isCustomApp,
+                      let trackId = app.trackId,
+                      hasRealURLs,
+                      AppPreviewVideoPolicy.isAutoplayAllowed(reduceMotion: reduceMotion) else {
+                    previewVideoURL = nil
+                    return
+                }
+                previewVideoURL = await AppPreviewVideoService.shared.videoURL(trackId: trackId, storeURL: app.storeURL)
+            }
             .task(id: screenshotURLs.first) {
                 guard let firstURL = screenshotURLs.first, !hasLocalImages else {
                     detectedLandscape = nil
                     return
                 }
-                if let cached = ImageCache.shared.cachedMemoryImage(
-                    for: firstURL,
-                    targetSize: Self.hdTargetSize,
-                    scale: displayScale
-                ) {
+                if let cached = ImageCache.shared.cachedMemoryImage(for: firstURL) {
                     detectedLandscape = cached.size.width > cached.size.height * 1.15
                     return
                 }
-                if let loaded = await ImageCache.shared.image(
-                    for: firstURL,
-                    targetSize: Self.hdTargetSize,
-                    scale: displayScale
-                ), !Task.isCancelled {
+                if let loaded = await ImageCache.shared.image(for: firstURL), !Task.isCancelled {
                     detectedLandscape = loaded.size.width > loaded.size.height * 1.15
                 }
             }
@@ -432,6 +448,15 @@ private struct ScreenshotFullScreenViewer: View {
             .padding(.horizontal, AppStoreSpacing.md)
             .padding(.top, AppStoreSpacing.xs)
         }
+        // Swipe down anywhere to leave the viewer (the X button still works too).
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 30)
+                .onEnded { value in
+                    if value.translation.height > 110, abs(value.translation.width) < value.translation.height {
+                        dismiss()
+                    }
+                }
+        )
     }
 }
 

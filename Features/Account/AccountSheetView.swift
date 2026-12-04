@@ -4,50 +4,100 @@ import SwiftUI
 /// Profile header (with Account Settings & Country/Region), clean iconless menu sections,
 /// Gift Card actions, Personalized Recommendations, and live Upcoming / Recent App Updates.
 struct AccountSheetView: View {
-    let fullName: String
-    let email: String
-    let initials: String
+    private let defaultFullName: String
+    private let defaultEmail: String
+    private let defaultInitials: String
     let theme: AppColorTheme
 
-    @Environment(AppStoreDataStore.self) private var dataStore: AppStoreDataStore?
+    @Environment(AuthSession.self) private var auth: AuthSession?
+    @State private var isShowingAuth = false
+
+    private var fullName: String { auth?.user?.name ?? defaultFullName }
+    private var email: String { auth?.user?.email ?? defaultEmail }
+    private var initials: String { auth?.user?.initials ?? defaultInitials }
+    private var isSignedIn: Bool { auth?.isSignedIn == true }
+
+    @Environment(StoreManager.self) private var storeManager: StoreManager?
     @Environment(\.dismiss) private var dismiss
 
     @State private var activeAlertTitle: String?
     @State private var updatingAppIDs: Set<UUID> = []
     @State private var updatedAppIDs: Set<UUID> = []
     @State private var expandedNotesIDs: Set<UUID> = []
+    @State private var customApps: [AppItem] = []
 
     init(
-        fullName: String = "Duy Khanh",
-        email: String = "duykhanh@icloud.com",
-        initials: String = "DK",
+        fullName: String = "Hà Khánh",
+        email: String = "hakhanh@icloud.com",
+        initials: String = "HK",
         theme: AppColorTheme = .ocean
     ) {
-        self.fullName = fullName
-        self.email = email
-        self.initials = initials
+        self.defaultFullName = fullName
+        self.defaultEmail = email
+        self.defaultInitials = initials
         self.theme = theme
     }
 
     private var catalogApps: [AppItem] {
-        let live = dataStore?.topFreeApps ?? []
+        let live = storeManager?.topFreeApps ?? []
         return live.isEmpty ? MockData.topFreeApps : live
     }
 
+    /// Chỉ Custom App (admin cấp) mới có "cập nhật": phiên bản admin đặt khác phiên bản đã cài trên máy.
     private var pendingUpdateApps: [AppItem] {
-        Array(catalogApps.prefix(3)).filter { !updatedAppIDs.contains($0.id) }
+        customApps.filter {
+            !updatedAppIDs.contains($0.id) && CustomAppUpdateTracker.hasUpdate($0)
+        }
     }
 
-    private var recentlyUpdatedApps: [AppItem] {
-        let freshlyUpdated = Array(catalogApps.prefix(3)).filter { updatedAppIDs.contains($0.id) }
-        let baseRecent = Array(catalogApps.dropFirst(3).prefix(3))
-        return freshlyUpdated + baseRecent
+    private func refreshCustomApps() {
+        let apps = CustomAppsCatalog.placements.map(\.app)
+        CustomAppUpdateTracker.seedBaseline(apps)
+        customApps = apps
+    }
+
+    private func dateLabel(for app: AppItem) -> String {
+        let days = CustomAppUpdateTracker.daysPending(app)
+        switch days {
+        case 0: return L10n.text(vi: "Hôm nay", en: "Today")
+        case 1: return L10n.text(vi: "Hôm qua", en: "Yesterday")
+        default: return L10n.text(vi: "\(days) ngày trước", en: "\(days) days ago")
+        }
     }
 
     var body: some View {
         NavigationStack {
             List {
                 // 1. Apple Account Profile Header (tappable -> Account Settings + Country/Region)
+                if !isSignedIn {
+                    Section {
+                        Button {
+                            isShowingAuth = true
+                        } label: {
+                            HStack(spacing: AppStoreSpacing.sm) {
+                                Image(systemName: "person.crop.circle.fill")
+                                    .font(.system(size: 54))
+                                    .foregroundStyle(Color(uiColor: .systemGray3))
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(L10n.text(vi: "Đăng nhập", en: "Sign In"))
+                                        .font(.system(size: 17, weight: .semibold))
+                                        .foregroundStyle(AppStoreColors.accent)
+                                    if let why = auth?.lastNotice {
+                                        Text(why)
+                                            .font(.system(size: 13))
+                                            .foregroundStyle(.red)
+                                    } else {
+                                        Text(L10n.text(vi: "Đăng nhập hoặc đăng ký tài khoản", en: "Sign in or create an account"))
+                                            .font(.system(size: 13))
+                                            .foregroundStyle(AppStoreColors.secondaryText)
+                                    }
+                                }
+                            }
+                            .padding(.vertical, 2)
+                        }
+                    }
+                }
+                if isSignedIn {
                 Section {
                     NavigationLink {
                         AccountSettingsDetailView(
@@ -60,21 +110,21 @@ struct AccountSheetView: View {
                         HStack(spacing: AppStoreSpacing.sm) {
                             ZStack {
                                 Circle()
-                                    .fill(theme.gradient)
+                                    .fill(LinearGradient(colors: [Color(uiColor: .systemGray2), Color(uiColor: .systemGray)], startPoint: .top, endPoint: .bottom))
 
                                 Text(initials)
                                     .font(.system(size: 20, weight: .semibold, design: .rounded))
                                     .foregroundStyle(.white)
                             }
-                            .frame(width: 54, height: 54)
+                            .frame(width: 56, height: 56)
                             .overlay {
                                 Circle()
                                     .strokeBorder(AppStoreColors.hairlineBorder, lineWidth: 0.5)
                             }
 
-                            VStack(alignment: .leading, spacing: 2) {
+                            VStack(alignment: .leading, spacing: 4) {
                                 Text(fullName)
-                                    .font(.system(size: 17, weight: .semibold))
+                                    .font(.system(size: 17, weight: .regular))
                                     .foregroundStyle(AppStoreColors.primaryText)
 
                                 Text(email)
@@ -82,8 +132,10 @@ struct AccountSheetView: View {
                                     .foregroundStyle(AppStoreColors.secondaryText)
                             }
                         }
-                        .padding(.vertical, 2)
                     }
+                    .navigationLinkIndicatorVisibility(.hidden)
+                    .listRowInsets(EdgeInsets(top: 10, leading: 20, bottom: 10, trailing: 20))
+                }
                 }
 
                 // 2. Core Library & Activity (clean native App Store text rows without Settings-style icons)
@@ -91,8 +143,7 @@ struct AccountSheetView: View {
                     NavigationLink("Ứng dụng") {
                         PurchasedAppsListView(apps: catalogApps)
                     }
-                    accountTextRow("Đăng ký", description: "Xem và quản lý các gói đăng ký App Store hiện tại.")
-                    accountTextRow("Lịch sử mua hàng", description: "Xem lại các giao dịch mua và hoá đơn App Store gần đây.")
+                    accountTextRow("Lịch sử mua", description: "Xem lại các giao dịch mua và hoá đơn App Store gần đây.")
                     accountTextRow("Thông báo", description: "Quản lý thông báo cập nhật ứng dụng và đề xuất mới.")
                 }
 
@@ -103,13 +154,13 @@ struct AccountSheetView: View {
                     }
                     .foregroundStyle(AppStoreColors.accent)
 
-                    Button("Gửi thẻ quà tặng qua email") {
-                        activeAlertTitle = "Gửi thẻ quà tặng qua email"
+                    Button("Gửi thẻ quà tặng bằng email") {
+                        activeAlertTitle = "Gửi thẻ quà tặng bằng email"
                     }
                     .foregroundStyle(AppStoreColors.accent)
 
-                    Button("Thêm tiền vào tài khoản") {
-                        activeAlertTitle = "Thêm tiền vào tài khoản"
+                    Button("Nạp tiền vào Tài khoản Apple") {
+                        activeAlertTitle = "Nạp tiền vào Tài khoản Apple"
                     }
                     .foregroundStyle(AppStoreColors.accent)
                 }
@@ -117,62 +168,56 @@ struct AccountSheetView: View {
                 // 4. Personalized Recommendations
                 Section {
                     accountTextRow(
-                        "Đề xuất được cá nhân hoá",
-                        description: "Xem cách hoạt động trên App Store giúp cá nhân hoá gợi ý ứng dụng và trò chơi."
+                        "Đề xuất được cá nhân hóa",
+                        description: "Xem cách hoạt động trên App Store giúp cá nhân hóa gợi ý ứng dụng và trò chơi."
                     )
                 }
 
-                // 5. Upcoming Automatic Updates (signature App Store Account section)
+                // 5. Bản cập nhật tự động sắp tới (chỉ Custom App)
                 if !pendingUpdateApps.isEmpty {
                     Section {
-                        ForEach(Array(pendingUpdateApps.enumerated()), id: \.element.id) { index, app in
-                            updateAppRow(
-                                app: app,
-                                dateLabel: index == 0 ? "Hôm nay" : "Hôm qua",
-                                isUpdated: false
-                            )
+                        Button {
+                            triggerUpdateAll()
+                        } label: {
+                            HStack {
+                                Text(L10n.text(vi: "Cập nhật tất cả", en: "Update All"))
+                                    .foregroundStyle(AppStoreColors.accent)
+                                Spacer()
+                                Text("\(pendingUpdateApps.count)")
+                                    .foregroundStyle(AppStoreColors.secondaryText)
+                            }
+                        }
+                        ForEach(pendingUpdateApps) { app in
+                            updateAppRow(app: app, dateLabel: dateLabel(for: app), isUpdated: false)
                         }
                     } header: {
-                        HStack {
-                            Text(L10n.text(vi: "CẬP NHẬT TỰ ĐỘNG SẮP TỚI", en: "UPCOMING AUTOMATIC UPDATES"))
-                                .font(.system(size: 13, weight: .semibold))
-                                .foregroundStyle(AppStoreColors.secondaryText)
-
-                            Spacer()
-
-                            Button("Cập nhật tất cả") {
-                                triggerUpdateAll()
-                            }
-                            .font(.system(size: 14, weight: .regular))
-                            .foregroundStyle(AppStoreColors.accent)
-                            .textCase(nil)
-                        }
+                        Text(L10n.text(vi: "BẢN CẬP NHẬT TỰ ĐỘNG SẮP TỚI", en: "UPCOMING AUTOMATIC UPDATES"))
+                            .font(.system(size: 13, weight: .regular))
+                            .foregroundStyle(AppStoreColors.secondaryText)
                     }
                 }
 
-                // 6. Updated Recently
-                if !recentlyUpdatedApps.isEmpty {
+                // 6. Sign out (last row, like the original)
+                if isSignedIn {
                     Section {
-                        ForEach(Array(recentlyUpdatedApps.enumerated()), id: \.element.id) { index, app in
-                            updateAppRow(
-                                app: app,
-                                dateLabel: updatedAppIDs.contains(app.id) ? "Vừa xong" : (index == 0 ? "Hôm qua" : "\(index + 1) ngày trước"),
-                                isUpdated: true
-                            )
+                        Button("Đăng xuất") {
+                            auth?.signOut()
                         }
-                    } header: {
-                        Text(L10n.text(vi: "ĐÃ CẬP NHẬT GẦN ĐÂY", en: "UPDATED RECENTLY"))
-                            .font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(AppStoreColors.secondaryText)
+                        .foregroundStyle(AppStoreColors.accent)
                     }
                 }
             }
             .listStyle(.insetGrouped)
+            .listSectionSpacing(.custom(35))
+            .environment(\.defaultMinListRowHeight, 42)
             .refreshable {
-                await dataStore?.refresh()
+                await storeManager?.refresh()
+                refreshCustomApps()
             }
+            .onAppear { refreshCustomApps() }
             .navigationTitle(L10n.text(vi: "Tài khoản", en: "Account"))
             .navigationBarTitleDisplayMode(.inline)
+            .sheet(isPresented: $isShowingAuth) { AuthSheetView() }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Xong") {
@@ -307,6 +352,9 @@ struct AccountSheetView: View {
                 withAnimation(.easeInOut(duration: 0.25)) {
                     _ = updatingAppIDs.remove(appID)
                     _ = updatedAppIDs.insert(appID)
+                    if let app = customApps.first(where: { $0.id == appID }) {
+                        CustomAppUpdateTracker.markInstalled(app)
+                    }
                 }
             }
         }
@@ -327,14 +375,14 @@ private struct AccountSettingsDetailView: View {
     let initials: String
     let theme: AppColorTheme
 
-    @Environment(AppStoreDataStore.self) private var dataStore: AppStoreDataStore?
+    @Environment(StoreManager.self) private var storeManager: StoreManager?
 
     private var selectedCountryBinding: Binding<String> {
         Binding(
-            get: { dataStore?.countryCode ?? "vn" },
+            get: { storeManager?.countryCode ?? "vn" },
             set: { newCode in
                 Task {
-                    await dataStore?.switchCountry(to: newCode)
+                    await storeManager?.switchCountry(to: newCode)
                 }
             }
         )
@@ -385,11 +433,11 @@ private struct AccountSettingsDetailView: View {
                         .foregroundStyle(AppStoreColors.secondaryText)
                 }
             } footer: {
-                if let dataStore, dataStore.isLoading {
+                if let storeManager, storeManager.isLoading {
                     Text(
                         L10n.text(
-                            vi: "Đang làm mới bảng xếp hạng cho App Store (\(dataStore.countryCode.uppercased()))...",
-                            en: "Refreshing charts for \(dataStore.countryCode.uppercased()) App Store..."
+                            vi: "Đang làm mới bảng xếp hạng cho App Store (\(storeManager.countryCode.uppercased()))...",
+                            en: "Refreshing charts for \(storeManager.countryCode.uppercased()) App Store..."
                         )
                     )
                 } else {
@@ -445,13 +493,62 @@ private struct PurchasedAppsListView: View {
 #Preview("Light Mode") {
     AccountSheetView()
         .environment(AppDownloadStore())
-        .environment(AppStoreDataStore())
+        .environment(StoreManager())
         .preferredColorScheme(.light)
 }
 
 #Preview("Dark Mode") {
     AccountSheetView()
         .environment(AppDownloadStore())
-        .environment(AppStoreDataStore())
+        .environment(StoreManager())
         .preferredColorScheme(.dark)
+}
+
+
+// MARK: - Custom App update tracking
+
+/// Theo dõi phiên bản Custom App đã "cài" trên máy. Lần đầu thấy app = coi như đã cập nhật (không báo).
+/// Khi admin nâng `version` của app, mục "Bản cập nhật tự động sắp tới" xuất hiện cho tới khi người dùng cập nhật.
+private enum CustomAppUpdateTracker {
+    private static let versionsKey = "customAppInstalledVersions"
+    private static let sinceKey = "customAppPendingSince"
+    private static var defaults: UserDefaults { .standard }
+
+    private static var versions: [String: String] {
+        get { defaults.dictionary(forKey: versionsKey) as? [String: String] ?? [:] }
+        set { defaults.set(newValue, forKey: versionsKey) }
+    }
+    private static var since: [String: Double] {
+        get { defaults.dictionary(forKey: sinceKey) as? [String: Double] ?? [:] }
+        set { defaults.set(newValue, forKey: sinceKey) }
+    }
+
+    static func seedBaseline(_ apps: [AppItem]) {
+        var v = versions, s = since
+        for app in apps {
+            let id = app.id.uuidString
+            if v[id] == nil { v[id] = app.version }
+            if v[id] != app.version { if s[id] == nil { s[id] = Date().timeIntervalSince1970 } }
+            else { s[id] = nil }
+        }
+        versions = v; since = s
+    }
+
+    static func hasUpdate(_ app: AppItem) -> Bool {
+        guard let installed = versions[app.id.uuidString] else { return false }
+        return installed != app.version
+    }
+
+    static func markInstalled(_ app: AppItem) {
+        var v = versions, s = since
+        v[app.id.uuidString] = app.version
+        s[app.id.uuidString] = nil
+        versions = v; since = s
+    }
+
+    static func daysPending(_ app: AppItem) -> Int {
+        guard let t = since[app.id.uuidString] else { return 0 }
+        let start = Calendar.current.startOfDay(for: Date(timeIntervalSince1970: t))
+        return max(0, Calendar.current.dateComponents([.day], from: start, to: Calendar.current.startOfDay(for: Date())).day ?? 0)
+    }
 }

@@ -1,22 +1,23 @@
 import SwiftUI
 
 /// Dynamic, infinitely scrollable Arcade tab pairing the Apple Arcade Hero Banner with
-/// `StoreSectionRenderer` and pre-fetching infinite pagination via `AppStoreDataStore`.
+/// `StoreSectionRenderer` and pre-fetching infinite pagination via `StoreManager`.
 struct ArcadeView: View {
     var onAccountTap: (() -> Void)? = nil
     var onSelectApp: ((AppItem) -> Void)? = nil
     var onSelectSeeAll: ((SeeAllAppsRoute) -> Void)? = nil
+    var onSelectGenre: ((AppleGenre) -> Void)? = nil
 
-    @Environment(AppStoreDataStore.self) private var dataStore: AppStoreDataStore?
+    @Environment(StoreManager.self) private var storeManager: StoreManager?
     @State private var isShowingTrialAlert = false
+    @State private var scrollOffset: CGFloat = 0
     @State private var selectedEditorial: EditorialItem?
 
     private var sections: [StoreSection] {
-        if let live = dataStore?.arcadeSections, !live.isEmpty {
-            return live
+        if let live = storeManager?.arcadeSections, !live.isEmpty {
+            return live + (storeManager?.moreShelves[.arcade] ?? [])
         }
         return [
-            StoreSection(kind: .categoryPills(MockData.arcadeCategories)),
             StoreSection(kind: .featuredBanners(MockData.arcadeFeaturedBanners)),
             StoreSection(kind: .rankedShelf(title: "Top Arcade Games", subtitle: "Play offline with zero ads", apps: MockData.arcadeGames)),
             StoreSection(kind: .twoRowShelf(title: "New Releases", subtitle: "Fresh exclusives on Arcade", apps: Array(MockData.arcadeGames.reversed())))
@@ -24,24 +25,53 @@ struct ArcadeView: View {
     }
 
     private var isInitialLoading: Bool {
-        dataStore?.isInitialLoading ?? false
-    }
-
-    private var isLoadingMore: Bool {
-        dataStore?.isLoadingMoreArcade ?? false
+        storeManager?.isInitialLoading ?? false
     }
 
     private var arcadeCategoryPills: [(title: String, symbol: String, tint: Color, genre: AppleGenre?)] {
         [
             (L10n.text(vi: "Tất Cả Trò Chơi", en: "All Games"), "square.grid.2x2.fill", Color(red: 0.94, green: 0.34, blue: 0.30), nil),
-            (L10n.text(vi: "Mô Phỏng", en: "Simulation"), "cube.fill", Color(red: 0.25, green: 0.72, blue: 0.95), AppleGenreCatalog.gameGenres.first { $0.id == 7015 }),
-            (L10n.text(vi: "Thẻ Bài", en: "Card"), "suit.club.fill", Color(uiColor: .systemGray2), AppleGenreCatalog.gameGenres.first { $0.id == 7005 }),
-            (L10n.text(vi: "Hành Động", en: "Action"), "flame.fill", Color.orange, AppleGenreCatalog.gameGenres.first { $0.id == 7001 }),
-            (L10n.text(vi: "Phiêu Lưu", en: "Adventure"), "map.fill", Color.green, AppleGenreCatalog.gameGenres.first { $0.id == 7002 }),
-            (L10n.text(vi: "Đố Vui", en: "Puzzle"), "puzzlepiece.extension.fill", Color.purple, AppleGenreCatalog.gameGenres.first { $0.id == 7012 }),
-            (L10n.text(vi: "Đua Xe", en: "Racing"), "flag.checkered", Color.indigo, AppleGenreCatalog.gameGenres.first { $0.id == 7013 }),
-            (L10n.text(vi: "Thể Thao", en: "Sports"), "sportscourt.fill", Color.teal, AppleGenreCatalog.gameGenres.first { $0.id == 7016 })
+            (L10n.text(vi: "Mô Phỏng", en: "Simulation"), "cube.fill", Color(red: 0.25, green: 0.72, blue: 0.95), AppleGenreCatalog.genre(for: 7015)),
+            (L10n.text(vi: "Thẻ Bài", en: "Card"), "suit.club.fill", Color(uiColor: .systemGray2), AppleGenreCatalog.genre(for: 7005)),
+            (L10n.text(vi: "Hành Động", en: "Action"), "flame.fill", Color.orange, AppleGenreCatalog.genre(for: 7001)),
+            (L10n.text(vi: "Phiêu Lưu", en: "Adventure"), "map.fill", Color.green, AppleGenreCatalog.genre(for: 7002)),
+            (L10n.text(vi: "Đố Vui", en: "Puzzle"), "puzzlepiece.extension.fill", Color.purple, AppleGenreCatalog.genre(for: 7012)),
+            (L10n.text(vi: "Đua Xe", en: "Racing"), "flag.checkered", Color.indigo, AppleGenreCatalog.genre(for: 7013)),
+            (L10n.text(vi: "Thể Thao", en: "Sports"), "sportscourt.fill", Color.teal, AppleGenreCatalog.genre(for: 7016))
         ]
+    }
+
+    private var arcadeStickyBar: some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 1) {
+                HStack(spacing: 4) {
+                    Image(systemName: "apple.logo")
+                    Text("Arcade")
+                }
+                .font(.system(size: 17, weight: .bold))
+                .foregroundStyle(AppStoreColors.primaryText)
+                Text(L10n.text(vi: "Miễn phí 1 tháng, sau đó là 179.000 đ/tháng.", en: "1 month free, then 179,000 VND/month."))
+                    .font(.system(size: 11))
+                    .foregroundStyle(AppStoreColors.secondaryText)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            }
+            Spacer(minLength: 8)
+            Button {
+                isShowingTrialAlert = true
+            } label: {
+                Text(L10n.text(vi: "Chấp nhận ưu đãi", en: "Accept Offer"))
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 8)
+                    .background(AppStoreColors.accent, in: Capsule())
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+        .background(.ultraThinMaterial, ignoresSafeAreaEdges: .top)
     }
 
     var body: some View {
@@ -57,6 +87,7 @@ struct ArcadeView: View {
 
                 // 3. Top Trò Chơi Arcade + Dynamic Sections
                 ForEach(Array(sections.enumerated()), id: \.element.id) { index, section in
+                    if index == 4 { arcadeCategoryShelf }
                     StoreSectionRenderer(
                         section: section,
                         onSelectApp: { app in
@@ -71,35 +102,15 @@ struct ArcadeView: View {
                                 return false
                             }()
                             onSelectSeeAll?(SeeAllAppsRoute(title: title, apps: apps, showRank: showRank))
-                        },
-                        onSelectCategory: { category in
-                            onSelectSeeAll?(
-                                SeeAllAppsRoute(
-                                    title: category.name,
-                                    apps: dataStore?.arcadeGames ?? MockData.arcadeGames,
-                                    showRank: false
-                                )
-                            )
                         }
                     )
-                    .onAppear {
-                        if index >= sections.count - 2 {
-                            Task {
-                                await dataStore?.loadMoreArcadeSections()
-                            }
-                        }
-                    }
                 }
 
-                if isLoadingMore {
-                    HStack {
-                        Spacer()
-                        ProgressView()
-                            .controlSize(.regular)
-                        Spacer()
-                    }
-                    .padding(.vertical, AppStoreSpacing.md)
-                }
+                Color.clear.frame(height: 1)
+                    .onAppear { storeManager?.loadMoreShelves(.arcade) }
+
+                StoreFooterView(kind: .arcade)
+
             }
             .appStoreShimmer(isLoading: isInitialLoading)
             .padding(.bottom, AppStoreSpacing.xl)
@@ -107,10 +118,19 @@ struct ArcadeView: View {
         .ignoresSafeArea(edges: .top)
         .scrollIndicators(.hidden)
         .appStoreSoftScrollEdge()
+        .statusBarScrim(offset: $scrollOffset)
+        .overlay(alignment: .top) {
+            if scrollOffset > 340 {
+                arcadeStickyBar
+                    .transition(.move(edge: .top).combined(with: .opacity))
+            }
+        }
+        .animation(.smooth(duration: 0.25), value: scrollOffset > 340)
         .background(AppStoreColors.background)
+        .navigationTitle("Arcade")
         .toolbarVisibility(.hidden, for: .navigationBar)
         .refreshable {
-            await dataStore?.refresh()
+            await storeManager?.refresh()
         }
         .sheet(item: $selectedEditorial) { editorial in
             EditorialStorySheetView(item: editorial) { app in
@@ -214,19 +234,56 @@ struct ArcadeView: View {
         }
     }
 
+    // MARK: - "Danh mục" shelf: 2-row horizontal grid of glossy genre tiles (as in the original Arcade tab)
+
+    private var arcadeCategoryShelf: some View {
+        let order = ["Chiến Thuật", "Giải Đố", "Hành Động", "Thẻ Bài", "Phổ Thông", "Gia Đình", "Thể Thao", "Phiêu Lưu"]
+        let all = ExploreAllView.gameList
+        let tiles = order.compactMap { name in all.first { $0.0 == name } }
+        let columns = stride(from: 0, to: tiles.count, by: 2).map { Array(tiles[$0..<min($0 + 2, tiles.count)]) }
+        return VStack(alignment: .leading, spacing: AppStoreSpacing.sm) {
+            Text(L10n.text(vi: "Danh mục", en: "Categories"))
+                .font(.system(size: 22, weight: .bold))
+                .foregroundStyle(AppStoreColors.primaryText)
+                .appStoreHorizontalPadding()
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(alignment: .top, spacing: 10) {
+                    ForEach(Array(columns.enumerated()), id: \.offset) { _, col in
+                        VStack(spacing: 10) {
+                            ForEach(col, id: \.0) { tile in
+                                Button {
+                                    if let genre = AppleGenreCatalog.genre(for: tile.1) { onSelectGenre?(genre) }
+                                } label: {
+                                    ExploreTileCard(title: tile.0, colors: tile.3.colors, artwork: tile.2)
+                                        .frame(width: 186)
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                    }
+                }
+                .padding(.horizontal, AppStoreSpacing.horizontalPadding)
+            }
+        }
+    }
+
     // MARK: - Horizontal Arcade Category Pill Strip
 
     private var arcadeCategoryPillStrip: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 10) {
-                ForEach(arcadeCategoryPills, id: \.title) { pill in
+                ForEach(Array(arcadeCategoryPills.enumerated()), id: \.element.title) { index, pill in
                     Button {
-                        let games = dataStore?.arcadeGames ?? MockData.arcadeGames
+                        if let genre = pill.genre {
+                            onSelectGenre?(genre)
+                            return
+                        }
+                        let games = storeManager?.arcadeGames ?? MockData.arcadeGames
                         onSelectSeeAll?(
                             SeeAllAppsRoute(
                                 title: pill.title,
                                 apps: games,
-                                showRank: pill.genre == nil
+                                showRank: index == 0
                             )
                         )
                     } label: {
@@ -274,7 +331,7 @@ private struct ArcadePreviewWrapper: View {
             }
         }
         .environment(AppDownloadStore())
-        .environment(AppStoreDataStore())
+        .environment(StoreManager())
     }
 }
 

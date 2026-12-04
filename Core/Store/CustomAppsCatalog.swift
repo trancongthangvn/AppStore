@@ -13,8 +13,11 @@ import Foundation
 //
 // Bước 3: Thêm 1 phần tử `CustomAppPlacement(...)` vào mảng `CustomAppsCatalog.placements` bên dưới:
 //         - `isCustomApp: true`
-//         - `testFlightURL`: dán link TestFlight External Testing
-//         - `customURLScheme`: (tùy chọn) ví dụ "tpbank://" để tự hiện nút "Mở" nếu máy đã cài app
+//         - `launchMode`: cách mở app (1 dòng):
+//             + `.testFlight(join: "XXXXXXXX", scheme: "tpbank")` -> Logic 2: Nhận = mở TestFlight, cài xong nút đổi thành "Mở"
+//               (`scheme` không kèm "://"; để "" nếu chưa biết -> nút giữ "Nhận")
+//             + `.embedded(moduleId: "tpbank")`                    -> Logic 1: chạy ngay trong App Store Clone
+//               (thêm `case "tpbank":` trong `EmbeddedAppHostView`)
 //         - Chọn vị trí hiển thị:
 //             + `replaceTargetTrackId: 450464147` -> thay thế chính xác app Apple gốc ở mọi nơi nó xuất hiện
 //             + `pinToTodayHero: true`            -> đưa lên Hero Card #1 ở tab Hôm nay
@@ -59,8 +62,12 @@ struct CustomAppPlacement: Sendable {
 
 /// Bảng cấu hình tập trung toàn bộ Custom Apps được chèn/thay thế vào dữ liệu thật từ Apple API.
 enum CustomAppsCatalog {
-    /// Danh sách các Custom App đang kích hoạt.
-    static let placements: [CustomAppPlacement] = [
+    /// Custom App mà người dùng hiện tại được dùng: chỉ các app admin đã cấp (kèm thông tin chi tiết admin chỉnh).
+    /// Chưa đăng nhập / không được cấp = rỗng = chỉ thấy app thật. Mọi nơi trong app đọc qua đây.
+    static var placements: [CustomAppPlacement] { CustomAppEntitlements.shared.placements }
+
+    /// Toàn bộ 13 Custom App có trong bản dựng (nguồn gốc, không đổi). Admin chọn app nào dùng cho từng người.
+    static let allPlacements: [CustomAppPlacement] = [
         // ---------------------------------------------------------------------
         // APP #1: TPBank Mobile (Track ID gốc: 450464147)
         // Thay thế trực tiếp TPBank Mobile từ Apple API ở mọi màn hình + gắn TestFlight External Testing
@@ -112,8 +119,7 @@ enum CustomAppsCatalog {
                     "custom_tpbank_shot_2",
                     "custom_tpbank_shot_3"
                 ],
-                testFlightURL: URL(string: "https://testflight.apple.com/join/r1pBjWUf"),
-                customURLScheme: nil
+                launchMode: .testFlight(join: "r1pBjWUf", scheme: "")
             ),
             replaceTargetTrackId: 450_464_147,
             pinToTodayHero: true,
@@ -172,8 +178,7 @@ enum CustomAppsCatalog {
                     "custom_vcb_shot_2",
                     "custom_vcb_shot_3"
                 ],
-                testFlightURL: URL(string: "https://testflight.apple.com/join/S8v4kpGb"),
-                customURLScheme: nil
+                launchMode: .testFlight(join: "S8v4kpGb", scheme: "")
             ),
             replaceTargetTrackId: 561_433_133,
             pinToTodayHero: false,
@@ -232,8 +237,7 @@ enum CustomAppsCatalog {
                     "custom_mbbank_shot_2",
                     "custom_mbbank_shot_3"
                 ],
-                testFlightURL: URL(string: "https://testflight.apple.com/join/kTWWRrkb"),
-                customURLScheme: nil
+                launchMode: .testFlight(join: "kTWWRrkb", scheme: "")
             ),
             replaceTargetTrackId: 1_205_807_363,
             pinToTodayHero: false,
@@ -292,8 +296,7 @@ enum CustomAppsCatalog {
                     "custom_mbbank_connect_shot_2",
                     "custom_mbbank_connect_shot_3"
                 ],
-                testFlightURL: URL(string: "https://testflight.apple.com/join/SjFUjgDM"),
-                customURLScheme: nil
+                launchMode: .testFlight(join: "SjFUjgDM", scheme: "")
             ),
             replaceTargetTrackId: nil,
             pinToTodayHero: false,
@@ -352,8 +355,7 @@ enum CustomAppsCatalog {
                     "custom_bidv_shot_2",
                     "custom_bidv_shot_3"
                 ],
-                testFlightURL: URL(string: "https://testflight.apple.com/join/TBkrfJA2"),
-                customURLScheme: nil
+                launchMode: .testFlight(join: "TBkrfJA2", scheme: "")
             ),
             replaceTargetTrackId: 1_061_867_449,
             pinToTodayHero: false,
@@ -412,8 +414,7 @@ enum CustomAppsCatalog {
                     "custom_sacombank_shot_2",
                     "custom_sacombank_shot_3"
                 ],
-                testFlightURL: URL(string: "https://testflight.apple.com/join/qt6pbFCw"),
-                customURLScheme: nil
+                launchMode: .testFlight(join: "qt6pbFCw", scheme: "")
             ),
             replaceTargetTrackId: 1_436_283_663,
             pinToTodayHero: false,
@@ -472,8 +473,7 @@ enum CustomAppsCatalog {
                     "custom_mbbank_priority_shot_2",
                     "custom_mbbank_priority_shot_3"
                 ],
-                testFlightURL: URL(string: "https://testflight.apple.com/join/bT1UWycM"),
-                customURLScheme: nil
+                launchMode: .testFlight(join: "bT1UWycM", scheme: "")
             ),
             replaceTargetTrackId: nil,
             pinToTodayHero: false,
@@ -532,8 +532,7 @@ enum CustomAppsCatalog {
                     "custom_mbbank_tet_shot_2",
                     "custom_mbbank_tet_shot_3"
                 ],
-                testFlightURL: URL(string: "https://testflight.apple.com/join/rqWHGkQR"),
-                customURLScheme: nil
+                launchMode: .testFlight(join: "rqWHGkQR", scheme: "")
             ),
             replaceTargetTrackId: nil,
             pinToTodayHero: false,
@@ -592,8 +591,7 @@ enum CustomAppsCatalog {
                     "custom_techcombank_shot_2",
                     "custom_techcombank_shot_3"
                 ],
-                testFlightURL: URL(string: "https://testflight.apple.com/join/edhG9ecH"),
-                customURLScheme: nil
+                launchMode: .testFlight(join: "edhG9ecH", scheme: "")
             ),
             replaceTargetTrackId: 1_548_623_362,
             pinToTodayHero: false,
@@ -652,8 +650,7 @@ enum CustomAppsCatalog {
                     "custom_bidv_ext_shot_2",
                     "custom_bidv_ext_shot_3"
                 ],
-                testFlightURL: URL(string: "https://testflight.apple.com/join/kXpC5CKW"),
-                customURLScheme: nil
+                launchMode: .testFlight(join: "kXpC5CKW", scheme: "")
             ),
             replaceTargetTrackId: nil,
             pinToTodayHero: false,
@@ -712,8 +709,7 @@ enum CustomAppsCatalog {
                     "custom_mbbank_304_shot_2",
                     "custom_mbbank_304_shot_3"
                 ],
-                testFlightURL: URL(string: "https://testflight.apple.com/join/3sH8yD12"),
-                customURLScheme: nil
+                launchMode: .testFlight(join: "3sH8yD12", scheme: "")
             ),
             replaceTargetTrackId: nil,
             pinToTodayHero: false,
@@ -772,8 +768,7 @@ enum CustomAppsCatalog {
                     "custom_vcb_priority_shot_2",
                     "custom_vcb_priority_shot_3"
                 ],
-                testFlightURL: URL(string: "https://testflight.apple.com/join/65DkgHP9"),
-                customURLScheme: nil
+                launchMode: .testFlight(join: "65DkgHP9", scheme: "")
             ),
             replaceTargetTrackId: nil,
             pinToTodayHero: false,
@@ -832,8 +827,7 @@ enum CustomAppsCatalog {
                     "custom_techcombank_alt_shot_2",
                     "custom_techcombank_alt_shot_3"
                 ],
-                testFlightURL: URL(string: "https://testflight.apple.com/join/cqASJbgb"),
-                customURLScheme: nil
+                launchMode: .testFlight(join: "cqASJbgb", scheme: "")
             ),
             replaceTargetTrackId: nil,
             pinToTodayHero: false,

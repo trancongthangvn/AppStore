@@ -8,10 +8,11 @@ struct ProfileAvatarButton: View {
     let onTap: (() -> Void)?
 
     @Environment(\.displayScale) private var displayScale
+    @Environment(AuthSession.self) private var auth: AuthSession?
     @State private var isShowingAccount = false
 
     init(
-        initials: String = "DK",
+        initials: String = "HK",
         theme: AppColorTheme = .ocean,
         onTap: (() -> Void)? = nil
     ) {
@@ -39,13 +40,14 @@ struct ProfileAvatarButton: View {
                 Circle()
                     .fill(Color(uiColor: .secondarySystemFill))
 
-                Image(systemName: "person.fill")
-                    .font(.system(size: TodayPixelSpec.avatarSymbolSize, weight: .semibold))
-                    .foregroundStyle(.white)
+                Text(auth?.user?.initials ?? initials)
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.9))
             }
             .frame(width: TodayPixelSpec.avatarSize, height: TodayPixelSpec.avatarSize)
             .frame(minWidth: 44, minHeight: 44)
             .contentShape(Rectangle())
+            .offset(y: TodayPixelSpec.avatarYOffset)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(L10n.text(vi: "Tài khoản", en: "Account"))

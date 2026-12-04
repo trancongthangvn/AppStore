@@ -32,7 +32,7 @@ struct FeaturedBannerCarousel: View {
 
 // MARK: - Banner Card
 
-private struct FeaturedBannerCard: View {
+struct FeaturedBannerCard: View {
     let banner: FeaturedBannerItem
 
     var body: some View {
@@ -129,7 +129,7 @@ private struct FeaturedBannerCard: View {
                                     .scaledToFill()
                             }
                             .clipped()
-                    } else if let heroImageURL = banner.app.screenshotURLs.first ?? banner.app.screenshots.first?.imageURL {
+                    } else if let heroImageURL = Self.preferredBannerURL(for: banner.app) {
                         CachedAsyncImage(
                             url: heroImageURL,
                             contentMode: .fill,
@@ -144,12 +144,25 @@ private struct FeaturedBannerCard: View {
                             .foregroundStyle(.white.opacity(0.26))
                             .offset(y: -14)
                     }
+
+                    // Animated App Preview replaces the static banner once its first frame is ready.
+                    AppPreviewVideoLayer(app: banner.app)
                 }
             }
             .clipped()
             .hairlineSquircle(14)
         }
         .contentShape(Rectangle())
+    }
+
+    /// mzstatic names encode size (`/392x696bb.jpg`): prefer a landscape shot so white portrait screenshots don't wash the banner out.
+    static func preferredBannerURL(for app: AppItem) -> URL? {
+        let urls = app.screenshotURLs + app.screenshots.compactMap(\.imageURL)
+        for url in urls {
+            let parts = url.lastPathComponent.split(separator: ".").first?.dropLast(2).split(separator: "x")
+            if let parts, parts.count == 2, let w = Double(parts[0]), let h = Double(parts[1]), w > h { return url }
+        }
+        return urls.first
     }
 
     private var bannerFallbackMesh: some View {

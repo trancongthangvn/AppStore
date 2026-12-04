@@ -6,7 +6,7 @@ enum TodayPixelSpec {
     // MARK: - Grid & Spacing
 
     static let horizontalPadding: CGFloat = 20
-    static let headerTopPadding: CGFloat = 8
+    static let headerTopPadding: CGFloat = 5.8
     static let headerBottomPadding: CGFloat = 12
     static let cardSpacing: CGFloat = 20
     static let bottomSafePadding: CGFloat = 28
@@ -16,8 +16,11 @@ enum TodayPixelSpec {
     static let pageTitleFontSize: CGFloat = 34
     static let pageTitleTracking: CGFloat = -0.4
     static let pastDayTitleFontSize: CGFloat = 28
-    static let avatarSize: CGFloat = 38
-    static let avatarSymbolSize: CGFloat = 18
+    static let avatarSize: CGFloat = 33
+    static let avatarSymbolSize: CGFloat = 16
+    /// Keeps the avatar centre where the original has it after the title moved up 2.2pt.
+    static let avatarYOffset: CGFloat = 2.2
+    static let dateLabelFontSize: CGFloat = 20
 
     // MARK: - Hero Card Dimensions & Proportions
 

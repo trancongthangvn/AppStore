@@ -18,7 +18,7 @@ private struct HeaderMaxYPreferenceKey: PreferenceKey {
 struct AppDetailView: View {
     private let initialApp: AppItem
 
-    @Environment(AppStoreDataStore.self) private var dataStore: AppStoreDataStore?
+    @Environment(StoreManager.self) private var storeManager: StoreManager?
 
     @Namespace private var toolbarGlassNamespace
     @State private var resolvedApp: AppItem
@@ -36,20 +36,15 @@ struct AppDetailView: View {
         resolvedApp
     }
 
-    /// 6 to 9 related apps from `AppStoreDataStore` (prioritizing same category, then same section type)
+    /// 6 to 9 related apps from `StoreManager` (prioritizing same category, then same section type)
     /// excluding the current app so users can browse deeply across product pages.
     private var recommendedApps: [AppItem] {
         let pool: [AppItem] = {
-            guard let dataStore else {
-                return CustomAppOverrideEngine.applyGlobalReplacement(to: MockData.allApps)
-            }
-            let combined = (app.sectionType == .game
-                ? dataStore.topFreeGames + dataStore.topPaidGames + dataStore.arcadeGames
-                : dataStore.topFreeApps + dataStore.topPaidApps)
-                + dataStore.topFreeApps
-                + dataStore.topFreeGames
-            let raw = combined.isEmpty ? MockData.allApps : combined
-            return CustomAppOverrideEngine.applyGlobalReplacement(to: raw)
+            guard let storeManager else { return MockData.allApps }
+            let combined = app.sectionType == .game
+                ? storeManager.topFreeGames + storeManager.arcadeGames + storeManager.topFreeApps
+                : storeManager.topFreeApps + storeManager.topFreeGames
+            return combined.isEmpty ? MockData.allApps : combined
         }()
 
         var seenIDs: Set<UUID> = [app.id]
@@ -89,7 +84,8 @@ struct AppDetailView: View {
                 AppScreenshotsGalleryView(
                     localScreenshotNames: app.localScreenshotNames,
                     screenshotURLs: app.screenshotURLs,
-                    screenshots: app.screenshots
+                    screenshots: app.screenshots,
+                    previewVideoApp: app
                 )
 
                 // 4. Description & Developer Link
@@ -130,33 +126,18 @@ struct AppDetailView: View {
         }
         .background(AppStoreColors.background)
         .appStoreSoftScrollEdge()
+        .statusBarScrim()
         .toolbarVisibility(.visible, for: .navigationBar)
         .navigationBarTitleDisplayMode(.inline)
         .task(id: initialApp.id) {
             resolvedApp = initialApp
 
-            // Prefetch first 4 screenshots immediately if already available
-            if !initialApp.screenshotURLs.isEmpty {
-                ImageCache.shared.prefetch(
-                    urls: Array(initialApp.screenshotURLs.prefix(4)),
-                    targetSize: CGSize(width: 344, height: 498)
-                )
-            }
-
-            guard let dataStore, !initialApp.isCustomApp, initialApp.screenshotURLs.isEmpty else {
+            guard let storeManager, !initialApp.isCustomApp, initialApp.screenshotURLs.isEmpty else {
                 return
             }
-            let enriched = await dataStore.ensureFullDetails(for: initialApp)
+            let enriched = await storeManager.ensureFullDetails(for: initialApp)
             guard !Task.isCancelled else { return }
             resolvedApp = enriched
-
-            // Prefetch first 4 screenshots right after on-demand lookup completes
-            if !enriched.screenshotURLs.isEmpty {
-                ImageCache.shared.prefetch(
-                    urls: Array(enriched.screenshotURLs.prefix(4)),
-                    targetSize: CGSize(width: 344, height: 498)
-                )
-            }
         }
         .toolbar {
             ToolbarItem(placement: .principal) {
@@ -473,7 +454,7 @@ struct AppDetailView: View {
             }
     }
     .environment(AppDownloadStore())
-    .environment(AppStoreDataStore())
+    .environment(StoreManager())
     .preferredColorScheme(.light)
 }
 
@@ -485,6 +466,6 @@ struct AppDetailView: View {
             }
     }
     .environment(AppDownloadStore())
-    .environment(AppStoreDataStore())
+    .environment(StoreManager())
     .preferredColorScheme(.dark)
 }
