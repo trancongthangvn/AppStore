@@ -87,7 +87,7 @@ struct AccountSheetView: View {
                                             .font(.system(size: 13))
                                             .foregroundStyle(.red)
                                     } else {
-                                        Text(L10n.text(vi: "Đăng nhập hoặc đăng ký tài khoản", en: "Sign in or create an account"))
+                                        Text(L10n.text(vi: "Đăng nhập tài khoản", en: "Sign in to your account"))
                                             .font(.system(size: 13))
                                             .foregroundStyle(AppStoreColors.secondaryText)
                                     }
