@@ -4,9 +4,10 @@ import { validateRegister, validateLogin, normalizeEmail } from './validation.ts
 
 test('register rules', () => {
   assert.equal(validateRegister({ name: 'Hà Khánh', email: 'a@b.co', password: '12345678' }), null);
-  assert.match(validateRegister({ name: 'H', email: 'a@b.co', password: '12345678' })!, /họ tên/);
-  assert.match(validateRegister({ name: 'Hà', email: 'bad', password: '12345678' })!, /Email/);
-  assert.match(validateRegister({ name: 'Hà', email: 'a@b.co', password: '123' })!, /Mật khẩu/);
+  assert.equal(validateRegister({ name: 'A', email: '1', password: '1' }), null); // tối giản: 1/1
+  assert.match(validateRegister({ name: '', email: 'a@b.co', password: '1' })!, /họ tên/);
+  assert.match(validateRegister({ name: 'Hà', email: ' ', password: '1' })!, /email/i);
+  assert.match(validateRegister({ name: 'Hà', email: 'a@b.co', password: '' })!, /mật khẩu/i);
 });
 test('login rules + normalize', () => {
   assert.equal(validateLogin({ email: ' A@B.CO ', password: 'x' }), null);
@@ -21,7 +22,7 @@ test('nhập lại mật khẩu + đổi mật khẩu', () => {
   assert.match(validateRegister({ name: 'Hà', email: 'a@b.co', password: '12345678', confirm: '1234567' })!, /không khớp/);
   assert.equal(validateRegister({ name: 'Hà', email: 'a@b.co', password: '12345678', confirm: '12345678' }), null);
   assert.match(validateNewPassword('', 'abcdefgh')!, /hiện tại/);
-  assert.match(validateNewPassword('x', 'short')!, /ít nhất/);
+  assert.match(validateNewPassword('x', '')!, /mật khẩu mới/);
   assert.match(validateNewPassword('abcdefgh', 'abcdefgh')!, /khác/);
   assert.equal(validateNewPassword('1', 'abcdefgh', 'abcdefgh'), null);
 });

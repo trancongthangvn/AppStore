@@ -105,7 +105,7 @@ export function Sheet({ title, onClose, left, right, footer, children, canClose 
 
 // ---------- Select (thay <select> gốc: hộp chọn của hệ điều hành đè lên nút và không theo giao diện) ----------
 export type SelOpt = { value: string; label: string };
-export function Select({ value, options, onChange, label, id, className = 'sel', onBlur }: { value: string; options: SelOpt[]; onChange: (v: string) => void; label: string; id?: string; className?: string; onBlur?: () => void }) {
+export function Select({ value, options, onChange, label, id, className = 'sel', onBlur, shown }: { value: string; options: SelOpt[]; onChange: (v: string) => void; label: string; id?: string; className?: string; onBlur?: () => void; shown?: string }) {
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState<{ left: number; width: number; top?: number; bottom?: number; max: number } | null>(null);
   const [act, setAct] = useState(0);
@@ -141,7 +141,7 @@ export function Select({ value, options, onChange, label, id, className = 'sel',
   return (
     <>
       <button ref={btn} id={id} type="button" className={`${className} sel-b`} aria-label={label} aria-haspopup="listbox" aria-expanded={open} onClick={() => (open ? close() : show())}>
-        <span>{cur?.label}</span>
+        <span>{shown ?? cur?.label}</span>
       </button>
       {open && pos && (<>
         <div className="pop-bg sel-bg" onClick={() => close()} />

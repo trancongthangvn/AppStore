@@ -25,7 +25,6 @@ export async function PATCH(req: Request, { params }: P) {
   if (collection === 'users') {
     if (id === admin.id && (b.disabled === true || b.role === 'user')) return fail('Không thể tự khóa hoặc hạ quyền chính mình.');
     if (typeof b.password === 'string' && b.password) {
-      if (b.password.length < 8) return fail('Mật khẩu cần ít nhất 8 ký tự.');
       patch.passwordHash = hashPassword(b.password);
     }
     delete patch.password; delete patch.lastSeenAt;

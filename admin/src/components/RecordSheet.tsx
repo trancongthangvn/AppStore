@@ -20,7 +20,7 @@ export const resetAppCache = () => { appCache = null; };
 export default function RecordSheet({ resource, row, onClose, onSaved, onDelete }: { resource: Resource; row: Row | null; onClose: () => void; onSaved: (saved: Row, isNew: boolean) => void; onDelete?: (row: Row) => void }) {
   const confirm = useConfirm();
   const readOnly = !resource.canEdit;
-  const editable = useMemo(() => resource.fields.filter((f) => !f.readonly || readOnly), [resource, readOnly]);
+  const editable = useMemo(() => resource.fields.filter((f) => !f.noForm && (!f.readonly || readOnly)), [resource, readOnly]);
   const initial = useMemo<Record<string, unknown>>(() => ({ ...resource.defaults, ...(row ?? {}) }), [resource, row]);
   const [v, setV] = useState(initial);
   const [errs, setErrs] = useState<Record<string, string>>({});
@@ -32,9 +32,8 @@ export default function RecordSheet({ resource, row, onClose, onSaved, onDelete 
   const dirty = JSON.stringify(v) !== JSON.stringify(initial);
 
   const check = (f: Field, val: unknown): string => {
+    if (f.lock) return '';
     if (f.required && !String(val ?? '').trim()) return `Vui lòng nhập: ${f.label}.`;
-    if (f.key === 'password' && !row && String(val ?? '').length < 8) return 'Mật khẩu cần ít nhất 8 ký tự.';
-    if (f.key === 'password' && row && val && String(val).length < 8) return 'Mật khẩu cần ít nhất 8 ký tự.';
     return '';
   };
   const validateAll = () => { const e: Record<string, string> = {}; for (const f of editable) { const m = check(f, v[f.key]); if (m) e[f.key] = m; } setErrs(e); return Object.keys(e).length === 0; };
@@ -45,6 +44,7 @@ export default function RecordSheet({ resource, row, onClose, onSaved, onDelete 
     setBusy(true); setApiErr('');
     const payload: Record<string, unknown> = {};
     for (const f of editable) {
+      if (f.lock) continue;
       let x = v[f.key];
       if (f.type === 'number') x = x === '' || x == null ? (f.key === 'trackId' ? null : 0) : Number(x);
       if (f.type === 'money') x = Number(x) || 0;
@@ -75,15 +75,15 @@ export default function RecordSheet({ resource, row, onClose, onSaved, onDelete 
       <form id="rec-form" onSubmit={save} noValidate>
         <div className="form-g">
           {editable.filter((f) => !f.group).map((f) => (
-            <FieldRow key={f.key} f={f} value={v[f.key]} onChange={(x) => set(f.key, x)} onBlur={() => { const m = check(f, v[f.key]); if (m) setErrs((p) => ({ ...p, [f.key]: m })); }} error={errs[f.key]} apps={apps} readOnly={readOnly || !!f.readonly} />
+            <FieldRow key={f.key} f={f} value={v[f.key]} onChange={(x) => set(f.key, x)} onBlur={() => { const m = check(f, v[f.key]); if (m) setErrs((p) => ({ ...p, [f.key]: m })); }} error={errs[f.key]} apps={apps} isNew={!row} readOnly={readOnly || !!f.readonly || !!f.lock} />
           ))}
         </div>
         {[...new Set(editable.filter((f) => f.group).map((f) => f.group!))].map((g) => (
           <div key={g}>
             <h3 className="sec-h">{g}</h3>
-            <div className={`form-g${g === 'Giới hạn truy cập' ? ' pairs' : ''}`}>
+            <div className={`form-g${g === 'Giới hạn truy cập' || g === 'Giờ sử dụng trong ngày' ? ' pairs' : ''}`}>
               {editable.filter((f) => f.group === g).map((f) => (
-                <FieldRow key={f.key} f={f} value={v[f.key]} onChange={(x) => set(f.key, x)} onBlur={() => { const m = check(f, v[f.key]); if (m) setErrs((p) => ({ ...p, [f.key]: m })); }} error={errs[f.key]} apps={apps} readOnly={readOnly || !!f.readonly} />
+                <FieldRow key={f.key} f={f} value={v[f.key]} onChange={(x) => set(f.key, x)} onBlur={() => { const m = check(f, v[f.key]); if (m) setErrs((p) => ({ ...p, [f.key]: m })); }} error={errs[f.key]} apps={apps} isNew={!row} readOnly={readOnly || !!f.readonly || !!f.lock} />
               ))}
             </div>
           </div>
@@ -94,13 +94,13 @@ export default function RecordSheet({ resource, row, onClose, onSaved, onDelete 
   );
 }
 
-function FieldRow({ f, value, onChange, onBlur, error, apps, readOnly }: { f: Field; value: unknown; onChange: (v: unknown) => void; onBlur: () => void; error?: string; apps: AppOpt[]; readOnly: boolean }) {
+function FieldRow({ f, value, onChange, onBlur, error, apps, isNew, readOnly }: { f: Field; value: unknown; onChange: (v: unknown) => void; onBlur: () => void; error?: string; apps: AppOpt[]; isNew: boolean; readOnly: boolean }) {
   const id = `f-${f.key}`;
   const [q, setQ] = useState('');
   if (f.type === 'bool') {
     return <div className="fld row"><div><div className="lab">{f.label}</div></div><Switch checked={!!value} onChange={onChange} label={f.label} disabled={readOnly} /></div>;
   }
-  const label = <label htmlFor={id}>{f.label}{f.required && <span className="req"> *</span>}</label>;
+  const label = <label htmlFor={id}>{f.label}{f.required && !f.lock && <span className="req"> *</span>}</label>;
   let input;
   if (readOnly) {
     const txt = f.type === 'datetime' ? formatDateTime(String(value ?? '')) : f.type === 'money' ? formatMoney(Number(value) || 0) : f.labels?.[String(value)] ?? String(value ?? '');
@@ -120,15 +120,47 @@ function FieldRow({ f, value, onChange, onBlur, error, apps, readOnly }: { f: Fi
     const extra = [...sel].filter((x) => !ids.has(x));
     const list = apps.filter((a) => !q || fold(`${a.name} ${a.developer}`).includes(fold(q)));
     const toggle = (aid: string) => { const n = new Set(sel); if (n.has(aid)) n.delete(aid); else n.add(aid); onChange([...n].join(', ')); };
-    input = <>
+    const row = (a: AppOpt, on: boolean) => <label key={a.id}><input type="checkbox" className="chk" checked={on} onChange={() => toggle(a.id)} />{a.name}<small>{a.developer}</small></label>;
+    if (!isNew) {
+      const yes = list.filter((a) => sel.has(a.id)), no = list.filter((a) => !sel.has(a.id));
+      input = <>
+        <input className="pick-s" placeholder="Tìm ứng dụng…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Tìm ứng dụng" />
+        <div className="pick-h ok">Được cấp phép ({sel.size})</div>
+        <div className="pick" role="group" aria-label="Được cấp phép">
+          {yes.map((a) => row(a, true))}
+          {extra.map((x) => <label key={x}><input type="checkbox" className="chk" checked onChange={() => toggle(x)} />Mã {x}<small>không có trong danh sách</small></label>)}
+          {yes.length === 0 && extra.length === 0 && <div className="empty-s" style={{ padding: 12 }}>Chưa có ứng dụng nào.</div>}
+        </div>
+        <div className="pick-h">Chưa được cấp phép ({apps.length - apps.filter((a) => sel.has(a.id)).length})</div>
+        <div className="pick" role="group" aria-label="Chưa được cấp phép">
+          {no.map((a) => row(a, false))}
+          {no.length === 0 && <div className="empty-s" style={{ padding: 12 }}>{q ? 'Không có ứng dụng khớp.' : 'Đã cấp phép tất cả.'}</div>}
+        </div></>;
+    } else input = <>
       <div style={{ padding: '4px 0', fontWeight: 500 }}>{sel.size} ứng dụng đã chọn</div>
       <input className="pick-s" placeholder="Tìm ứng dụng…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Tìm ứng dụng" />
       <div className="pick" role="group" aria-label={f.label}>
-        {list.map((a) => <label key={a.id}><input type="checkbox" className="chk" checked={sel.has(a.id)} onChange={() => toggle(a.id)} />{a.name}<small>{a.developer}</small></label>)}
+        {list.map((a) => row(a, sel.has(a.id)))}
         {extra.map((x) => <label key={x}><input type="checkbox" className="chk" checked onChange={() => toggle(x)} />Mã {x}<small>không có trong danh sách</small></label>)}
         {list.length === 0 && <div className="empty-s" style={{ padding: 16 }}>Không có ứng dụng khớp.</div>}
       </div></>;
+  } else if (f.mask) {
+    input = <MaskedField id={id} value={String(value ?? '')} onChange={onChange} onBlur={onBlur} label={f.label} />;
   } else input = <input id={id} type={f.type === 'number' || f.type === 'money' ? 'number' : f.type === 'password' ? 'password' : f.type === 'date' ? 'date' : f.type === 'time' ? 'time' : 'text'} inputMode={f.type === 'number' || f.type === 'money' ? 'decimal' : undefined}
       autoComplete={f.type === 'password' ? 'new-password' : 'off'} placeholder={f.type === 'password' ? 'Để trống nếu không đổi' : ''} value={String(value ?? '')} onChange={(e) => onChange(e.target.value)} onBlur={onBlur} />;
   return <div className={`fld ${error ? 'bad' : ''}`}>{f.type === 'select' && (f.options?.length ?? 9) <= 3 ? <span className="lab">{f.label}</span> : label}{input}{error && <div className="err" role="alert">{error}</div>}</div>;
+}
+
+/** Mã nhạy cảm: mặc định che, có nút Hiện và Sao chép (không phô mã ra bảng hay màn hình). */
+function MaskedField({ id, value, onChange, onBlur, label }: { id: string; value: string; onChange: (v: string) => void; onBlur: () => void; label: string }) {
+  const [show, setShow] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const copy = async () => { try { await navigator.clipboard.writeText(value); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch { /* trình duyệt chặn: người dùng hiện mã rồi chép tay */ } };
+  return (
+    <div className="mask">
+      <input id={id} type="text" className={show ? '' : 'hid'} value={value} onChange={(e) => onChange(e.target.value)} onBlur={onBlur} autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} aria-label={label} />
+      <button type="button" className="btn sec" onClick={() => setShow((x) => !x)} aria-pressed={show}>{show ? 'Ẩn' : 'Hiện'}</button>
+      <button type="button" className="btn sec" onClick={copy} disabled={!value}>{copied ? 'Đã chép' : 'Sao chép'}</button>
+    </div>
+  );
 }

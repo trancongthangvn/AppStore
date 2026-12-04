@@ -78,7 +78,7 @@ function LoginForm() {
         </div>
         <button className="mm-btn" disabled={busy}>{busy ? 'Đang xử lý…' : isLogin ? 'Đăng nhập' : 'Tạo tài khoản'}</button>
         <p className="mm-t">{isLogin
-          ? <>Quên mật khẩu? <button type="button" onClick={() => setForgot(true)}>Hỏi quản trị viên</button>. Chưa có tài khoản? <button type="button" onClick={() => swap('register')}>Đăng ký</button></>
+          ? <>Quên mật khẩu? <button type="button" onClick={() => setForgot(true)}>Hỏi quản trị viên</button></>
           : <>Đã có tài khoản? <button type="button" onClick={() => swap('login')}>Đăng nhập</button></>}</p>
       </form>
       <div className="mm-v">{APP_VERSION} · {APP_BUILD}</div>

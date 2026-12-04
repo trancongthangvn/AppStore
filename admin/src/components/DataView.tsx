@@ -179,8 +179,8 @@ export default function DataView({ resource }: { resource: Resource }) {
         <div className="search"><Icon n="search" /><input type="search" value={qLocal} onChange={(e) => setQLocal(e.target.value)} placeholder={`Tìm ${resource.singular}…`} aria-label="Tìm kiếm" />
           {qLocal && <button className="x" aria-label="Xóa tìm kiếm" onClick={() => setQLocal('')}><Icon n="close" /></button>}</div>
         {resource.filters.map((k) => { const { f, opts } = options[k]; return (
-          <Select key={k} label={f.label} value={filters[k]} onChange={(v) => setParams({ [`f.${k}`]: v })}
-            options={[{ value: '', label: `${f.label}: tất cả` }, ...opts.map((o) => ({ value: o, label: f.type === 'bool' ? (o === 'true' ? 'Có' : 'Không') : f.labels?.[o] ?? o }))]} />); })}
+          <Select key={k} label={f.label} value={filters[k]} shown={filters[k] ? `${f.label}: ${f.type === 'bool' ? (filters[k] === 'true' ? 'Có' : 'Không') : f.labels?.[filters[k]] ?? filters[k]}` : f.label} onChange={(v) => setParams({ [`f.${k}`]: v })}
+            options={[{ value: '', label: 'Tất cả' }, ...opts.map((o) => ({ value: o, label: f.type === 'bool' ? (o === 'true' ? 'Có' : 'Không') : f.labels?.[o] ?? o }))]} />); })}
         {anyFilter && <button className="btn sec" onClick={clearAll}>Xóa lọc</button>}
         <span className="count" aria-live="polite">{rows ? `${filtered.length}/${rows.length}` : ''}</span><span style={{ flex: 1 }} />
         <button className="btn sec" onClick={() => exportCsv(filtered)} disabled={!filtered.length}><Icon n="export" />Xuất CSV</button>
@@ -216,7 +216,7 @@ export default function DataView({ resource }: { resource: Resource }) {
               <span className="p">{pills.map((f) => f.type === 'bool' ? (r[f.key] ? <span key={f.key} className="pill ok">{f.label}</span> : null) : <Cell key={f.key} f={f} r={r} rs={resource} />)}</span></button>))}</div>
 
           <div className="foot"><span>{(cur - 1) * size + 1}–{Math.min(cur * size, filtered.length)} / {filtered.length}</span><span className="sp" />
-            <label>Hiển thị <Select label="Số dòng mỗi trang" value={String(size)} onChange={(v) => setParams({ kt: v })} options={SIZES.map((x) => ({ value: String(x), label: String(x) }))} /></label>
+            <span className="pgsz">Hiển thị <Select label="Số dòng mỗi trang" value={String(size)} onChange={(v) => setParams({ kt: v })} options={SIZES.map((x) => ({ value: String(x), label: String(x) }))} /></span>
             <button className="btn sec icon" aria-label="Trang trước" disabled={cur <= 1} onClick={() => setParams({ trang: String(cur - 1) })} style={{ transform: 'scaleX(-1)' }}><Icon n="chevron" /></button>
             <span>Trang {cur}/{pages}</span>
             <button className="btn sec icon" aria-label="Trang sau" disabled={cur >= pages} onClick={() => setParams({ trang: String(cur + 1) })}><Icon n="chevron" /></button></div>

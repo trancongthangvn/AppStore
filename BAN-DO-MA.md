@@ -123,3 +123,19 @@
 - Cách đẩy: build ở máy này (`admin/`), tar `.next public data/custom-apps.json package*.json next.config.mjs` → `scp pve5` → `pct push 360` → `npm ci --omit=dev` → `pm2 restart appstore-admin`. DB `data/db.json` của CT360 tách khỏi máy dev (tạo mới, admin `1`/`1`).
 - Catalog trên CT360 lấy từ `data/custom-apps.json` (13 app), KHÔNG tự đồng bộ từ `CustomAppsCatalog.swift` vì file Swift không có trên server; app mới phải đẩy lại `custom-apps.json` hoặc đặt `CATALOG_SWIFT`.
 - Đã mở ra internet (04/12/2026): tunnel `cloudflared-yeuthuong` (id `209f80db-…`, tài khoản Cloudflare `3cc9d836…`, zone `yeuthuong.online` `2bce9dd3…`) thêm ingress `adminappstore.yeuthuong.online` → `http://127.0.0.1:80` và CNAME proxied tới `<id>.cfargotunnel.com`. Token zone lưu `~/.alodev/cloudflare-yeuthuong.env`; bản sao cấu hình tunnel trước khi sửa: `~/.alodev/backup-tunnel-yeuthuong-*.json` (khôi phục = PUT lại cấu hình này).
+
+## Kết nối app iOS ↔ trang quản trị (04/12/2026)
+- `Core/Auth/AuthSession.swift` `defaultBase` = `https://adminappstore.yeuthuong.online` (CT360). Cố định, KHÔNG còn ô nhập máy chủ trong app (`baseURL` luôn = `defaultBase`).
+- App gọi: `POST api/v1/auth/login|register`, `GET api/v1/auth/me` (401/403 → đăng xuất, hiện lý do hết hạn/ngoài khung giờ/khóa), `GET api/v1/custom-apps` (danh sách Custom App theo quyền người dùng).
+
+## Đợt 04/12/2026 (chiều)
+- Không có đăng ký: `Features/Account/AuthSheetView.swift` chỉ còn Đăng nhập; web `admin/src/app/login/page.tsx` bỏ link Đăng ký; `api/v1/auth/register` luôn trả 403. Tài khoản chỉ do admin tạo.
+- Tìm kiếm mất bàn phím sau ký tự đầu: `Features/Search/SearchView.swift` dùng MỘT `ScrollView` cho mọi trạng thái (đổi nội dung bên trong, không thay cả khung cuộn).
+- Sửa người dùng (`admin/src/components/RecordSheet.tsx`, `FieldRow` có `isNew`): chia "Được cấp phép" / "Chưa được cấp phép"; thêm mới giữ danh sách cũ. CSS `.pick-h` trong `globals.css`.
+- Cài máy thật: `xcodebuild ... -destination id=<UDID> -allowProvisioningUpdates DEVELOPMENT_TEAM=H99U5DNGLZ`, rồi `xcrun devicectl device install app` + `process launch com.duykhanh.AppStore` (iPhone "Duy Khanh" 00008130-00042C690A31001C).
+- Đã deploy bản 04/12 chiều lên CT360; rollback: `pct exec 360 -- bash -c 'cd /root/appstore-admin && rm -rf .next && mv .next.bak .next && pm2 restart appstore-admin'`.
+
+- Mã TestFlight (`testflightJoin`): bỏ khỏi bảng (`list:false`), trong form dùng `mask:true` → `MaskedField` trong `RecordSheet.tsx` (che mặc định, nút Hiện/Sao chép). Dữ liệu vẫn lưu và vẫn gửi cho app. Chưa deploy CT360.
+- Form Custom App chỉ còn 3 mục: Tên (chỉ xem, `lock`), Trạng thái, Mã TestFlight (che). Các ô khác `noForm` trong `admin/src/lib/schema.ts` (cuối file); dữ liệu vẫn trong DB và app vẫn nhận. Chưa deploy CT360.
+- Sidebar thiết kế lại theo CHUẨN bộ não (`skills/aio-ui/references/chuan-sidebar.md`, CEO 12/11 + 16/11): `admin/src/components/Shell.tsx` + khối cuối `admin/src/app/globals.css`. Hàng 44px, icon 22px cố định trái, mặc định đơn sắc/chỉ mục chọn có màu + vạch 3px; KHÔNG có chế độ thu gọn (CEO bỏ 04/12): chỉ còn sidebar mở rộng. Chưa deploy CT360.
+- Tài khoản TỐI GIẢN (CEO 04/12): `admin/src/lib/validation.ts` PASSWORD_MIN=1, NAME_MIN=1, không bắt định dạng email (đăng nhập kiểu 1/1); bỏ kiểm tra 8 ký tự ở `RecordSheet.tsx` và route PATCH users; iOS `AuthValidation.passwordMin=1`. Cần bảo mật thì nâng các hằng này. Chưa deploy CT360.

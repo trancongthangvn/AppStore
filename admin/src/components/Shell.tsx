@@ -18,13 +18,10 @@ function Frame({ me, children }: { me: Me; children: ReactNode }) {
   const path = usePathname();
   const router = useRouter();
   const toast = useToast();
-  const [rail, setRail] = useState(false);
   const [menu, setMenu] = useState<null | { x: number; y: number; above: boolean }>(null);
   const [more, setMore] = useState(false);
   const [pw, setPw] = useState(false);
-  useEffect(() => { setRail(localStorage.getItem('as.rail') === '1'); }, []);
   useEffect(() => { setMore(false); setMenu(null); }, [path]);
-  const toggleRail = (v: boolean) => { setRail(v); localStorage.setItem('as.rail', v ? '1' : '0'); };
   const logout = async () => { await fetch('/api/v1/auth/logout', { method: 'POST' }); router.replace('/login'); router.refresh(); };
   const isOn = (href: string) => (href === '/' ? path === '/' : path === href);
   const openMenu = (e: React.MouseEvent<HTMLElement>, above: boolean) => {
@@ -34,11 +31,9 @@ function Frame({ me, children }: { me: Me; children: ReactNode }) {
   const tabs = [...['apps', 'users'].map((n) => { const r = RESOURCES.find((x) => x.name === n)!; return { href: `/${r.name}`, label: r.title, icon: r.icon }; })];
 
   return (
-    <div className={`app ${rail ? 'rail' : ''}`}>
+    <div className="app">
       <aside className="side" aria-label="Điều hướng">
-        <div className="side-top"><div className="logo">A</div><span className="brand">App Store Admin</span>
-          <button className="collapse" aria-label="Thu gọn thanh bên" onClick={() => toggleRail(true)}><Icon n="sidebar" /></button></div>
-        <button className="rail-open" aria-label="Mở rộng thanh bên" onClick={() => toggleRail(false)}><Icon n="sidebar" /></button>
+        <div className="side-top"><div className="logo">A</div><span className="brand">App Store Admin</span></div>
         <div className="side-scroll">
           {GROUPS.map((g) => (
             <div className="grp" key={g}><div className="grp-t">{g}</div>
