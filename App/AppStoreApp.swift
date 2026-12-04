@@ -13,19 +13,7 @@ struct AppStoreApp: App {
 
     var body: some Scene {
         WindowGroup {
-            // Chưa có phiên đăng nhập thì chỉ thấy màn đăng nhập; đã đăng nhập một lần thì vào thẳng app.
-            Group {
-                if authSession.isSignedIn {
-                    MainTabView()
-                } else {
-                    AuthSheetView(isGate: true)
-                        .onAppear { storeManager.activeEmbeddedApp = nil }
-                }
-            }
-                // Đặt ở gốc để không lỡ thay đổi quyền trong lúc đang ở màn đăng nhập.
-                .onChange(of: authSession.entitlementVersion) { _, _ in
-                    storeManager.entitlementsChanged()
-                }
+            MainTabView()
                 .tint(AppStoreColors.accent)
                 .environment(downloadStore)
                 .environment(storeManager)

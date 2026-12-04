@@ -5,9 +5,6 @@ struct AuthSheetView: View {
     @Environment(AuthSession.self) private var auth: AuthSession?
     @Environment(\.dismiss) private var dismiss
 
-    /// Màn chặn khi chưa đăng nhập: không có nút Hủy, hiện lý do nếu bị máy chủ đăng xuất.
-    var isGate = false
-
     @State private var email = ""
     @State private var password = ""
     @State private var error: String?
@@ -22,7 +19,7 @@ struct AuthSheetView: View {
                     SecureField("Mật khẩu", text: $password)
                         .textContentType(.password)
                 } footer: {
-                    if let message = error ?? (isGate ? auth?.lastNotice : nil) { Text(message).foregroundStyle(.red) }
+                    if let error { Text(error).foregroundStyle(.red) }
                 }
                 Section {
                     Button {
@@ -42,9 +39,7 @@ struct AuthSheetView: View {
             }
             .navigationTitle("Đăng nhập")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                if !isGate { ToolbarItem(placement: .cancellationAction) { Button("Hủy") { dismiss() } } }
-            }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Hủy") { dismiss() } } }
         }
     }
 

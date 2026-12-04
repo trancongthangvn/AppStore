@@ -143,4 +143,4 @@
 
 ## Do toc do tai (04/12/2026)
 - `AppPreviewVideoService.fetch` chi tim `videoUrl` trong phan moi nhan (khong quet lai ca bo dem). Do tren may: them tam `print` + `devicectl device process launch --console`.
-- Dang nhap bat buoc (04/12/2026): goc `App/AppStoreApp.swift` hien `AuthSheetView(isGate: true)` khi `!authSession.isSignedIn`, nguoc lai `MainTabView`.
+- Dang nhap la TUY CHON (CEO 04/12/2026): khong co man chan. Bang Top App: iTunes RSS truoc, Marketing Tools du phong (hay treo). Ke vo han: tai san 3 ke, tai tiep khi con 3 ke.

@@ -59,12 +59,21 @@ struct GamesView: View {
                             if let genre = category.appleGenre { onSelectGenre?(genre) }
                         }
                     )
+                    // Tải kệ tiếp theo khi còn cách đáy 3 kệ, để cuộn nhanh không đụng chân trang.
+                    .onAppear {
+                        if sections.suffix(3).contains(where: { $0.id == section.id }) { storeManager?.loadMoreShelves(.games) }
+                    }
                 }
 
                 Color.clear.frame(height: 1)
                     .onAppear { storeManager?.loadMoreShelves(.games) }
 
-                StoreFooterView(kind: .games)
+                // Đang tải kệ tiếp: hiện vòng quay thay chân trang, để kệ mới hiện đúng chỗ đang xem.
+                if storeManager?.loadingMore.contains(.games) == true {
+                    ProgressView().frame(maxWidth: .infinity).padding(.vertical, 24)
+                } else {
+                    StoreFooterView(kind: .games)
+                }
 
             }
             .appStoreShimmer(isLoading: isInitialLoading)

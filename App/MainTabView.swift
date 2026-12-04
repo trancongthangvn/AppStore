@@ -62,6 +62,9 @@ struct MainTabView: View {
                 await auth?.refresh()
                 await storeManager?.loadInitialData()
             }
+            .onChange(of: auth?.entitlementVersion) { _, _ in
+                storeManager?.entitlementsChanged()
+            }
             .onChange(of: scenePhase) { _, newPhase in
                 if newPhase == .active {
                     storeManager?.refreshInstallStates()

@@ -113,7 +113,8 @@ final class StoreManager {
     enum FeedKind: Hashable, Sendable { case apps, games, arcade }
     private(set) var moreShelves: [FeedKind: [StoreSection]] = [:]
     private var shelfCursor: [FeedKind: Int] = [:]
-    private var loadingMore: Set<FeedKind> = []
+    private(set) var loadingMore: Set<FeedKind> = []
+    private var shelfGeneration = 0
 
     /// Curated apps whose artwork feeds the Today hero cards and featured banners.
     private let curatedSpotlightIDs: [Int] = [
@@ -217,6 +218,7 @@ final class StoreManager {
 
         hasLoadedInitialData = true
         isLoading = false
+        preloadFirstShelves()
 
         // Everything below is independent: run it concurrently so banners / shelves fill in fast.
         await withTaskGroup(of: Void.self) { group in
@@ -293,10 +295,18 @@ final class StoreManager {
 
     // MARK: - Endless shelves
 
+    /// Tải sẵn loạt kệ đầu của tab Ứng dụng / Trò chơi để cuộn tới là có ngay.
+    private func preloadFirstShelves() {
+        for kind in [FeedKind.apps, .games] where moreShelves[kind, default: []].isEmpty {
+            loadMoreShelves(kind)
+        }
+    }
+
     /// Appends the next few shelves of a tab (called when the user nears the end of the list).
     func loadMoreShelves(_ kind: FeedKind, count: Int = 3) {
         guard hasLoadedLiveData || kind == .arcade, !loadingMore.contains(kind) else { return }
         loadingMore.insert(kind)
+        let generation = shelfGeneration
         Task {
             var added: [StoreSection] = []
             var attempts = 0
@@ -306,6 +316,8 @@ final class StoreManager {
                 shelfCursor[kind] = n + 1
                 if let section = await makeShelf(kind, index: n) { added.append(section) }
             }
+            // Quyền Custom App vừa đổi trong lúc tải: bỏ kết quả cũ.
+            guard generation == shelfGeneration else { return }
             moreShelves[kind, default: []].append(contentsOf: added)
             loadingMore.remove(kind)
             if !added.isEmpty { saveSnapshot() }
@@ -661,10 +673,11 @@ final class StoreManager {
     // MARK: - Networking (plain URLSession; caching is handled by the system URLCache)
 
     private func fetchTopFreeApps(country: String) async throws -> [AppItem] {
-        if let url = URL(string: "https://rss.applemarketingtools.com/api/v2/\(country)/apps/top-free/100/apps.json"),
-           let decoded = try? await fetchJSON(MarketingToolsRSSResponse.self, from: url) {
+        // iTunes RSS trước (~0,3 s). Nguồn Marketing Tools hay treo đến hết timeout nên chỉ dùng dự phòng.
+        if let url = URL(string: "https://itunes.apple.com/\(country)/rss/topfreeapplications/limit=100/json"),
+           let decoded = try? await fetchJSON(ITunesRSSResponse.self, from: url) {
             var rank = 0
-            let apps = (decoded.feed?.results?.elements ?? []).compactMap { entry -> AppItem? in
+            let apps = (decoded.feed?.entry?.elements ?? []).compactMap { entry -> AppItem? in
                 guard let item = entry.toLightweightAppItem(rank: rank + 1, forcedSectionType: nil),
                       item.sectionType == .app else { return nil }
                 rank += 1
@@ -673,13 +686,12 @@ final class StoreManager {
             if !apps.isEmpty { return Array(apps.prefix(50)) }
         }
 
-        // Fallback: classic iTunes RSS.
-        guard let url = URL(string: "https://itunes.apple.com/\(country)/rss/topfreeapplications/limit=100/json") else {
+        guard let url = URL(string: "https://rss.marketingtools.apple.com/api/v2/\(country)/apps/top-free/100/apps.json") else {
             throw URLError(.badURL)
         }
-        let decoded = try await fetchJSON(ITunesRSSResponse.self, from: url)
+        let decoded = try await fetchJSON(MarketingToolsRSSResponse.self, from: url)
         var rank = 0
-        let apps = (decoded.feed?.entry?.elements ?? []).compactMap { entry -> AppItem? in
+        let apps = (decoded.feed?.results?.elements ?? []).compactMap { entry -> AppItem? in
             guard let item = entry.toLightweightAppItem(rank: rank + 1, forcedSectionType: nil),
                   item.sectionType == .app else { return nil }
             rank += 1
@@ -895,11 +907,15 @@ final class StoreManager {
     func entitlementsChanged() {
         chartCache = [:]
         moreShelves = [:]
+        shelfCursor = [:]
+        loadingMore = []
+        shelfGeneration += 1
         topFreeApps = mergeCustomApps(rawFreeApps, mode: .freeApps)
         topFreeGames = mergeCustomApps(rawFreeGames, mode: .freeGames)
         arcadeGames = makeArcadeGames()
         refreshInstallStates()
         rebuildFeeds(spotlights: [])
+        if hasLoadedInitialData { preloadFirstShelves() }
     }
 
     /// Short tagline that never just repeats the category shown in the banner footer.
