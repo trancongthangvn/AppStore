@@ -97,11 +97,19 @@ actor AppPreviewVideoService {
                 var buffer = Data()
                 var found: URL?
                 var scanned = 0
+                let key = Data("\"videoUrl\":\"".utf8)
+                var keyStart: Int?
+                var searchFrom = 0
                 for try await byte in bytes {
                     buffer.append(byte)
                     if buffer.count - scanned >= 16_384 {
                         scanned = buffer.count
-                        if let url = Self.parseVideoURL(from: buffer) { found = url; break }
+                        // Only the newly received bytes are searched; rescanning the whole page each time is quadratic.
+                        if keyStart == nil {
+                            keyStart = buffer.range(of: key, in: searchFrom..<buffer.count)?.lowerBound
+                            searchFrom = max(0, buffer.count - key.count)
+                        }
+                        if let keyStart, let url = Self.parseVideoURL(from: buffer[keyStart...]) { found = url; break }
                     }
                 }
                 if found == nil { found = Self.parseVideoURL(from: buffer) }

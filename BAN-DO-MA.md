@@ -10,7 +10,7 @@
 ## Build / chay (may Mac, Xcode 26.5)
 - `export DEVELOPER_DIR=/Applications/Xcode-26.5.app/Contents/Developer` (xcode-select dang tro CLT, tool simulator cua Claude khong chay).
 - Sim: UDID `1AFBAE0D-F19B-4106-8AD2-37E6BA87B3F1`, bundle `com.duykhanh.AppStore`; build `lockf -k /tmp/aio-xcode.lock xcodebuild -project AppStore.xcodeproj -scheme AppStore -destination 'id=<UDID>' -derivedDataPath /private/tmp/claude-501/dd-sim CODE_SIGNING_ALLOWED=NO build`; mo/chup: `xcrun simctl install|launch|io screenshot`.
-- iPhone that: UDID `00008130-00042C690A31001C`, team `H99U5DNGLZ`, bundle `com.alodev.duykhanh.appstore`, `-allowProvisioningUpdates`, derivedData `/private/tmp/claude-501/dd`. Khong chup man hinh dien thoai that (co phien rieng tu).
+- iPhone that: UDID `00008130-00042C690A31001C`, team `H99U5DNGLZ`, bundle `com.duykhanh.AppStore`, `-allowProvisioningUpdates`, derivedData `/private/tmp/claude-501/dd`. Khong chup man hinh dien thoai that (co phien rieng tu).
 - Project dung thu muc dong bo (objectVersion 77): them/xoa .swift khong can sua pbxproj.
 
 ## Tim kiem (03/12/2026)
@@ -140,3 +140,6 @@
 - Sidebar thiết kế lại theo CHUẨN bộ não (`skills/aio-ui/references/chuan-sidebar.md`, CEO 12/11 + 16/11): `admin/src/components/Shell.tsx` + khối cuối `admin/src/app/globals.css`. Hàng 44px, icon 22px cố định trái, mặc định đơn sắc/chỉ mục chọn có màu + vạch 3px; KHÔNG có chế độ thu gọn (CEO bỏ 04/12): chỉ còn sidebar mở rộng. Chưa deploy CT360.
 - Tài khoản TỐI GIẢN (CEO 04/12): `admin/src/lib/validation.ts` PASSWORD_MIN=1, NAME_MIN=1, không bắt định dạng email (đăng nhập kiểu 1/1); bỏ kiểm tra 8 ký tự ở `RecordSheet.tsx` và route PATCH users; iOS `AuthValidation.passwordMin=1`. Cần bảo mật thì nâng các hằng này. Chưa deploy CT360.
 - Đã commit bf8cc88 + push + deploy CT360 (04/12 chiều, bản có sidebar chuẩn, tài khoản tối giản, form Custom App 3 mục). Rollback: `.next.bak` trên CT360 như trên.
+
+## Do toc do tai (04/12/2026)
+- `AppPreviewVideoService.fetch` chi tim `videoUrl` trong phan moi nhan (khong quet lai ca bo dem). Do tren may: them tam `print` + `devicectl device process launch --console`.
