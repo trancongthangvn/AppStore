@@ -28,6 +28,7 @@ fi
 sed -i '' "s/CURRENT_PROJECT_VERSION = [0-9]*;/CURRENT_PROJECT_VERSION = $BUILD;/" "$PBX"
 echo "==> Build number: $BUILD"
 
+# Ten "App Store" bi Apple tu choi (loi 90129): ban tai len dung "AppStore".
 # Du an giu bundle com.duykhanh.AppStore de cai may that; ban TestFlight doi bundle luc archive.
 OUT=build; rm -rf "$OUT"; mkdir -p "$OUT"
 DEST=export; [ "$UPLOAD" = 1 ] && DEST=upload
@@ -40,6 +41,7 @@ xcodebuild archive -project AppStore.xcodeproj -scheme AppStore -configuration R
   -destination 'generic/platform=iOS' -archivePath "$OUT/AppStore.xcarchive" \
   DEVELOPMENT_TEAM="$TEAM_ID" \
   PRODUCT_BUNDLE_IDENTIFIER=appstore.people.vn INFOPLIST_KEY_ITSAppUsesNonExemptEncryption=NO \
+  INFOPLIST_KEY_CFBundleDisplayName=AppStore \
   "${AUTH[@]}"
 
 echo "==> Export ($DEST)"
