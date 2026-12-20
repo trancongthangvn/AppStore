@@ -145,3 +145,8 @@
 - `AppPreviewVideoService.fetch` chi tim `videoUrl` trong phan moi nhan (khong quet lai ca bo dem). Do tren may: them tam `print` + `devicectl device process launch --console`.
 - Dang nhap la TUY CHON (CEO 04/12/2026): khong co man chan. Bang Top App: iTunes RSS truoc, Marketing Tools du phong (hay treo). Ke vo han: tai san 3 ke, tai tiep khi con 3 ke.
 - Day App Store Connect: `set -a; . ~/.alodev/asc-appstore.env; set +a; scripts/deploy-tf.sh` (bundle appstore.people.vn ghi de luc archive; build gan nhat 4 VALID, 04/12/2026; ten tai len phai la AppStore, khong phai "App Store" (loi 90129)).
+
+## Custom App từ admin + đẩy TestFlight (20/12/2026)
+- Server admin PRODUCTION: ssh `sing1`, `/root/appstore-admin` (pm2 `appstore-admin`, cổng 3100, domain adminappstore.yeuthuong.online). Mã trên server KHÁC thư mục `admin/` của repo này (có TPBank, OTA, accounts, sync banklive): KHÔNG ghi đè từ repo. Server đã tự tách mã TestFlight từ link.
+- iOS (`Core/Auth/CustomAppEntitlements.swift`): app có UUID ngoài 13 app cứng của `CustomAppsCatalog.allPlacements` giờ được dựng thẳng từ server (trackId > 0 thì thay app thật, = 0 thì chỉ ghim Top Miễn Phí). Trước đó bị bỏ nên vẫn hiện app thật.
+- Đẩy TF: `set -a; . ~/.alodev/asc-appstore.env; set +a; scripts/deploy-tf.sh --build N` (N phải lớn hơn build đã có trên ASC), rồi `python3 -I scripts/tf-external.py N` (thêm vào nhóm External, gửi duyệt beta). Link công khai: https://testflight.apple.com/join/Uhv1CpTX. Build 8 = bản này.
