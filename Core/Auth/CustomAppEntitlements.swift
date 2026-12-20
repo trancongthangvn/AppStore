@@ -11,6 +11,8 @@ struct RemoteCustomApp: Codable, Sendable, Equatable {
     let category: String
     let version: String
     let testflightJoin: String
+    /// URL scheme (không kèm "://") để mở thẳng app đã cài; admin cấu hình. Thiếu/rỗng = chỉ mở TestFlight.
+    let urlScheme: String?
     let iconURL: String
     let screenshotURLs: [String]
     let description: String
@@ -106,7 +108,7 @@ final class CustomAppEntitlements: @unchecked Sendable {
             sizeText: r.sizeText, languageText: r.languageText, version: r.version,
             whatsNew: r.whatsNew, description: r.description, screenshots: [],
             isCustomApp: true,
-            launchMode: join.isEmpty ? nil : .testFlight(join: join)
+            launchMode: join.isEmpty ? nil : .testFlight(join: join, scheme: CustomLaunchMode.normalizedScheme(r.urlScheme))
         )
     }
 
@@ -138,6 +140,8 @@ extension AppItem {
         if !join.isEmpty {
             var scheme = ""
             if case .externalTestFlight(_, let s) = launchMode { scheme = s }
+            let adminScheme = CustomLaunchMode.normalizedScheme(r.urlScheme)
+            if !adminScheme.isEmpty { scheme = adminScheme }
             if case .embedded = launchMode {} else {
                 mode = .testFlight(join: join, scheme: scheme)
                 store = URL(string: "https://testflight.apple.com/join/\(join)") ?? storeURL
@@ -170,6 +174,17 @@ extension CustomLaunchMode {
             s = String(s[range.upperBound...])
         }
         if let end = s.firstIndex(where: { "/?#".contains($0) || $0.isWhitespace }) { s = String(s[..<end]) }
+        return s
+    }
+}
+
+extension CustomLaunchMode {
+    /// "mbbank", "mbbank://" hoặc "mbbank://open" đều ra "mbbank". Sai định dạng = rỗng.
+    static func normalizedScheme(_ raw: String?) -> String {
+        var s = (raw ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        if let colon = s.firstIndex(of: ":") { s = String(s[..<colon]) }
+        guard let first = s.first, first.isLetter,
+              s.allSatisfy({ $0.isLetter || $0.isNumber || "+-.".contains($0) }) else { return "" }
         return s
     }
 }

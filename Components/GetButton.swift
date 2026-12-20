@@ -319,9 +319,14 @@ struct GetButton: View {
 
         case .externalTestFlight(let testFlightURL, let urlScheme):
             startImpactTrigger += 1
-            if actionState == .open, let url = Self.launchURL(scheme: urlScheme) {
-                openURL(url)
-                onOpen?()
+            // Có scheme: thử mở thẳng app trước (kể cả khi nút đang là "Nhận"). Mở được = app đã cài, nhớ lại để nút thành "Mở".
+            // Không mở được (chưa cài / đã xóa) mới chuyển sang link TestFlight.
+            if let url = Self.launchURL(scheme: urlScheme) {
+                let id = appID
+                openURL(url) { accepted in
+                    storeManager?.setInstalled(accepted, for: id)
+                    if accepted { onOpen?() } else { openURL(testFlightURL) }
+                }
             } else {
                 openURL(testFlightURL)
             }

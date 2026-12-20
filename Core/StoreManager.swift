@@ -37,6 +37,21 @@ final class StoreManager {
     private(set) var installedAppIDs: Set<UUID> = []
 
     /// `true` when a standalone Custom App can be opened through its URL scheme.
+    /// Đã mở được app bằng URL scheme ít nhất một lần (nhớ qua các lần mở app). `canOpenURL` chỉ thấy scheme khai trong Info.plist,
+    /// còn scheme admin cấu hình thêm thì xác nhận bằng lần mở thật.
+    private static let confirmedKey = "customApps.confirmedInstalled"
+    private var confirmedInstalledIDs: Set<UUID> {
+        Set((UserDefaults.standard.stringArray(forKey: Self.confirmedKey) ?? []).compactMap(UUID.init(uuidString:)))
+    }
+
+    /// Gọi sau khi mở app bằng scheme: `true` = app có trên máy (nút thành "Mở"), `false` = chưa cài / đã xóa (về "Nhận").
+    func setInstalled(_ installed: Bool, for appID: UUID) {
+        var ids = confirmedInstalledIDs
+        if installed { ids.insert(appID) } else { ids.remove(appID) }
+        UserDefaults.standard.set(ids.map(\.uuidString), forKey: Self.confirmedKey)
+        if installed { installedAppIDs.insert(appID) } else { installedAppIDs.remove(appID) }
+    }
+
     func isInstalled(_ app: AppItem) -> Bool {
         installedAppIDs.contains(app.id)
     }
@@ -44,7 +59,7 @@ final class StoreManager {
     /// Re-checks every `.externalTestFlight` scheme with `canOpenURL`. Call whenever the scene becomes active.
     /// Schemes must be listed in `LSApplicationQueriesSchemes` (see `Info.plist`).
     func refreshInstallStates() {
-        var installed: Set<UUID> = []
+        var installed: Set<UUID> = confirmedInstalledIDs
         for placement in CustomAppsCatalog.placements {
             guard case .externalTestFlight(_, let scheme) = placement.app.launchMode else { continue }
             let trimmed = scheme.trimmingCharacters(in: .whitespacesAndNewlines)
