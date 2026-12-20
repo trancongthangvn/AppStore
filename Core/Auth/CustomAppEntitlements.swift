@@ -61,17 +61,53 @@ final class CustomAppEntitlements: @unchecked Sendable {
     func clear() -> Bool { update([]) }
 
     private static func build(_ remote: [RemoteCustomApp]) -> [CustomAppPlacement] {
-        let byId = Dictionary(remote.map { ($0.id.lowercased(), $0) }, uniquingKeysWith: { first, _ in first })
-        return CustomAppsCatalog.allPlacements.compactMap { base in
-            guard let r = byId[base.app.id.uuidString.lowercased()] else { return nil }
-            return CustomAppPlacement(
-                app: base.app.applying(r),
-                replaceTargetTrackId: base.replaceTargetTrackId,
-                pinToTodayHero: base.pinToTodayHero,
-                pinToTopFreeAppsIndex: base.pinToTopFreeAppsIndex,
-                pinToTopFreeGamesIndex: base.pinToTopFreeGamesIndex
-            )
+        let catalog = Dictionary(CustomAppsCatalog.allPlacements.map { ($0.app.id.uuidString.lowercased(), $0) }, uniquingKeysWith: { first, _ in first })
+        var seen = Set<String>()
+        var result: [CustomAppPlacement] = []
+        var extra = 0
+        for r in remote {
+            let key = r.id.lowercased()
+            guard seen.insert(key).inserted else { continue }
+            if let base = catalog[key] {
+                // App có sẵn trong bản dựng: giữ vị trí cố định, chỉ áp thông tin admin chỉnh.
+                result.append(CustomAppPlacement(
+                    app: base.app.applying(r),
+                    replaceTargetTrackId: base.replaceTargetTrackId,
+                    pinToTodayHero: base.pinToTodayHero,
+                    pinToTopFreeAppsIndex: base.pinToTopFreeAppsIndex,
+                    pinToTopFreeGamesIndex: base.pinToTopFreeGamesIndex
+                ))
+            } else {
+                // App admin thêm mới (không có trong bản dựng): dựng thẳng từ dữ liệu server.
+                // Track ID thật > 0 thì thay đúng app thật đó ở mọi nơi; 0 thì chỉ ghim vào Top Miễn Phí.
+                result.append(CustomAppPlacement(
+                    app: makeApp(from: r),
+                    replaceTargetTrackId: r.trackId > 0 ? r.trackId : nil,
+                    pinToTopFreeAppsIndex: CustomAppsCatalog.allPlacements.count + extra
+                ))
+                extra += 1
+            }
         }
+        return result
+    }
+
+    private static func makeApp(from r: RemoteCustomApp) -> AppItem {
+        let join = CustomLaunchMode.normalizedJoinCode(r.testflightJoin)
+        return AppItem(
+            id: UUID(uuidString: r.id) ?? UUID(),
+            trackId: r.trackId > 0 ? r.trackId : nil,
+            name: r.name, subtitle: r.subtitle, developer: r.developer,
+            sectionType: .app, category: r.category,
+            iconSymbol: "app.fill", iconStyle: .ocean,
+            iconURL: URL(string: r.iconURL),
+            screenshotURLs: r.screenshotURLs.compactMap(URL.init(string:)),
+            storeURL: join.isEmpty ? nil : URL(string: "https://testflight.apple.com/join/\(join)"),
+            rating: r.rating, ratingCountText: r.ratingCountText, ageRating: r.ageRating,
+            sizeText: r.sizeText, languageText: r.languageText, version: r.version,
+            whatsNew: r.whatsNew, description: r.description, screenshots: [],
+            isCustomApp: true,
+            launchMode: join.isEmpty ? nil : .testFlight(join: join)
+        )
     }
 
     /// Lấy danh sách được cấp. `nil` khi lỗi mạng (giữ nguyên); 401/403 do `AuthSession` xử lý.
@@ -98,7 +134,7 @@ extension AppItem {
 
         var mode = launchMode
         var store = storeURL
-        let join = r.testflightJoin.trimmingCharacters(in: .whitespacesAndNewlines)
+        let join = CustomLaunchMode.normalizedJoinCode(r.testflightJoin)
         if !join.isEmpty {
             var scheme = ""
             if case .externalTestFlight(_, let s) = launchMode { scheme = s }
@@ -122,5 +158,18 @@ extension AppItem {
             localScreenshotNames: shotsChanged ? [] : localScreenshotNames,
             launchMode: mode
         )
+    }
+}
+
+extension CustomLaunchMode {
+    /// Nhận link TestFlight đầy đủ (`https://testflight.apple.com/join/<mã>?...`) hoặc chỉ mã, trả về mã.
+    /// Khớp `normalizeTestflightJoin` ở admin (admin/src/lib/testflight.ts): dán nhầm cả link vẫn ra đúng mã.
+    static func normalizedJoinCode(_ raw: String) -> String {
+        var s = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let range = s.range(of: "testflight.apple.com/join/", options: .caseInsensitive) {
+            s = String(s[range.upperBound...])
+        }
+        if let end = s.firstIndex(where: { "/?#".contains($0) || $0.isWhitespace }) { s = String(s[..<end]) }
+        return s
     }
 }
