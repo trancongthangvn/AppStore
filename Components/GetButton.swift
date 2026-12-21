@@ -335,6 +335,24 @@ struct GetButton: View {
             && UserDefaults.standard.bool(forKey: testFlightRequestedKey)
     }
 
+    /// Mở thẳng trang tham gia beta của TestFlight bằng scheme `itms-beta://` (giữ nguyên mã `/join/XXXX`),
+    /// tránh trường hợp universal link chỉ bật app TestFlight mà không đi tới link. Lỗi thì quay về https.
+    private func openTestFlight(_ url: URL) {
+        guard url.host?.lowercased() == "testflight.apple.com",
+              var comps = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
+            openURL(url)
+            return
+        }
+        comps.scheme = "itms-beta"
+        guard let betaURL = comps.url else {
+            openURL(url)
+            return
+        }
+        UIApplication.shared.open(betaURL, options: [:]) { success in
+            if !success { UIApplication.shared.open(url) }
+        }
+    }
+
     private func handleTap() {
         switch actionState {
         case .get, .price, .cloud:
@@ -346,7 +364,7 @@ struct GetButton: View {
                 #else
                 UserDefaults.standard.set(true, forKey: testFlightRequestedKey)
                 isCustomAppInstalled = true
-                openURL(testFlightURL)
+                openTestFlight(testFlightURL)
                 #endif
             } else {
                 activeStore.startDownload(for: appID, initialState: initialState)
@@ -361,7 +379,7 @@ struct GetButton: View {
                     openURL(url)
                 } else if let testFlightURL {
                     // Chưa có scheme: mở qua TestFlight (app đã cài sẽ có nút "Mở").
-                    openURL(testFlightURL)
+                    openTestFlight(testFlightURL)
                 }
             }
             onOpen?()
