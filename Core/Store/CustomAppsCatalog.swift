@@ -21,8 +21,9 @@ import Foundation
 //             + `pinToTopFreeAppsIndex: 0`        -> ghim vào hạng #1 Top Ứng Dụng Miễn Phí (0 = #1, 1 = #2, ...)
 //             + `pinToTopFreeGamesIndex: 0`       -> ghim vào hạng #1 Top Trò Chơi Miễn Phí
 //
-// Lưu ý iOS: Để `UIApplication.shared.canOpenURL` kiểm tra được `customURLScheme` trên máy thật,
-// hãy khai báo scheme đó (không kèm "://") trong `LSApplicationQueriesSchemes` của Info.plist.
+// Lưu ý iOS: `LSApplicationQueriesSchemes` được TỰ ĐỘNG sinh khi build từ mọi dòng `customURLScheme: "xxx://"`
+// trong file này (Scripts/sync_url_schemes.sh, tối đa 50 scheme). Chỉ cần điền scheme rồi build lại.
+// Lấy scheme của app: `plutil -p Info.plist` -> CFBundleURLTypes -> CFBundleURLSchemes (từ IPA của app đó).
 // =============================================================================
 
 // MARK: - CustomAppPlacement

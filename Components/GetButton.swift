@@ -87,7 +87,8 @@ struct GetButton: View {
               !scheme.isEmpty else {
             return nil
         }
-        return URL(string: scheme)
+        // Chấp nhận "tpbank", "tpbank:" hoặc "tpbank://..." đều được.
+        return URL(string: scheme.contains(":") ? scheme : "\(scheme)://")
     }
 
     private var actionState: AppActionState {
@@ -321,12 +322,17 @@ struct GetButton: View {
 
     // MARK: - Interaction
 
+    /// Cờ nhớ người dùng đã bấm "Tải" -> TestFlight. Dùng làm phương án dự phòng khi app chưa có
+    /// `customURLScheme`: nút chuyển thành "Mở" và dẫn tới trang TestFlight (đã cài thì TestFlight hiện "Mở").
+    private var testFlightRequestedKey: String { "customApp.testFlightRequested.\(appID.uuidString)" }
+
     private func refreshCustomAppInstallationStatus() {
-        guard let url = resolvedCustomSchemeURL else {
-            isCustomAppInstalled = false
+        if let url = resolvedCustomSchemeURL, UIApplication.shared.canOpenURL(url) {
+            isCustomAppInstalled = true
             return
         }
-        isCustomAppInstalled = UIApplication.shared.canOpenURL(url)
+        isCustomAppInstalled = isCustomApp && testFlightURL != nil
+            && UserDefaults.standard.bool(forKey: testFlightRequestedKey)
     }
 
     private func handleTap() {
@@ -338,6 +344,8 @@ struct GetButton: View {
                 // On Simulator (no TestFlight app), keep simulated download animation for UI testing
                 activeStore.startDownload(for: appID, initialState: initialState)
                 #else
+                UserDefaults.standard.set(true, forKey: testFlightRequestedKey)
+                isCustomAppInstalled = true
                 openURL(testFlightURL)
                 #endif
             } else {
@@ -348,8 +356,13 @@ struct GetButton: View {
             activeStore.cancelDownload(for: appID, initialState: initialState)
         case .open:
             startImpactTrigger += 1
-            if isCustomApp, let url = resolvedCustomSchemeURL, UIApplication.shared.canOpenURL(url) {
-                openURL(url)
+            if isCustomApp {
+                if let url = resolvedCustomSchemeURL, UIApplication.shared.canOpenURL(url) {
+                    openURL(url)
+                } else if let testFlightURL {
+                    // Chưa có scheme: mở qua TestFlight (app đã cài sẽ có nút "Mở").
+                    openURL(testFlightURL)
+                }
             }
             onOpen?()
         }
