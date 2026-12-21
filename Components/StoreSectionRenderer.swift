@@ -7,16 +7,12 @@ struct StoreSectionRenderer: View {
     let onSelectApp: (AppItem) -> Void
     let onSelectEditorial: (EditorialItem) -> Void
     let onSeeAll: (String, [AppItem]) -> Void
-    let onSelectCategory: (AppCategoryItem) -> Void
-    var onSeeAllCategories: (() -> Void)? = nil
+    var onSelectCategory: ((AppCategoryItem) -> Void)? = nil
 
     var body: some View {
         switch section.kind {
         case .categoryPills(let categories):
-            CategoryPillsBar(
-                categories: categories,
-                onSelectCategory: onSelectCategory
-            )
+            CategoryPillsBar(categories: categories, onSelectCategory: onSelectCategory)
 
         case .featuredBanners(let banners):
             FeaturedBannerCarousel(banners: banners)
@@ -127,13 +123,6 @@ struct StoreSectionRenderer: View {
                 .appStoreHorizontalPadding()
             }
 
-        case .topCategories(let title, let categories):
-            TopCategoriesSection(
-                title: title,
-                categories: categories,
-                onSelectCategory: onSelectCategory,
-                onSeeAllCategories: onSeeAllCategories
-            )
         }
     }
 }
@@ -143,14 +132,12 @@ struct StoreSectionRenderer: View {
 private struct StoreSectionRendererPreview: View {
     private var sampleSections: [StoreSection] {
         [
-            StoreSection(kind: .categoryPills(MockData.appCategories)),
             StoreSection(kind: .featuredBanners(MockData.appsFeaturedBanners)),
             StoreSection(kind: .rankedShelf(title: "Top Free Apps", subtitle: "Most downloaded", apps: MockData.topFreeApps)),
             StoreSection(kind: .screenshotSpotlight(title: "Apps to Try Right Now", subtitle: "See them in action", apps: Array(MockData.editorsChoiceApps.prefix(4)))),
             StoreSection(kind: .iconTileCarousel(title: "Quick Picks", subtitle: "Essential daily utilities", apps: MockData.editorsChoiceApps)),
             StoreSection(kind: .twoRowShelf(title: "Editors' Choice", subtitle: "Handpicked for quality", apps: Array(MockData.topPaidApps + MockData.topFreeApps.prefix(3)))),
-            StoreSection(kind: .editorialSpotlight(MockData.todayEditorials[0])),
-            StoreSection(kind: .topCategories(title: "Top Categories", categories: Array(MockData.appCategories.prefix(5))))
+            StoreSection(kind: .editorialSpotlight(MockData.todayEditorials[0]))
         ]
     }
 
@@ -163,8 +150,7 @@ private struct StoreSectionRendererPreview: View {
                             section: section,
                             onSelectApp: { _ in },
                             onSelectEditorial: { _ in },
-                            onSeeAll: { _, _ in },
-                            onSelectCategory: { _ in }
+                            onSeeAll: { _, _ in }
                         )
                     }
                 }

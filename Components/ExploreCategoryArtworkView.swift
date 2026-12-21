@@ -22,6 +22,9 @@ enum ExploreCategoryArtwork: String, CaseIterable, Hashable, Sendable {
     case wordGames
     case casualGames
     case business
+    case board, card, casino, family, musicGame, racing, simulation, sportsGame, strategy
+    case entertainment, shopping, health, travel, musicApp, navigation, design, books, weather, sportsApp
+    case medical, reference, developerTools, magazines, adventure
 }
 
 /// Cohesive 100% pure-SwiftUI 3D-shaded studio illustrations matching the native
@@ -93,6 +96,8 @@ struct ExploreCategoryArtworkView: View {
                 launchingBlueRocket
             case .business:
                 leatherBriefcase
+            default:
+                extraArtwork(artwork)
             }
         }
         .frame(width: 72, height: 68)
@@ -102,88 +107,71 @@ struct ExploreCategoryArtworkView: View {
     // MARK: - 1–4. Isometric 3D Podiums
 
     private func podiumArtwork(top: Color, front: Color, side: Color, isPaidCoin: Bool) -> some View {
-        VStack(spacing: 3) {
-            if isPaidCoin {
-                ZStack {
-                    // Coin rim thickness
-                    Circle()
-                        .fill(Color(red: 0.78, green: 0.50, blue: 0.08))
-                        .frame(width: 24, height: 24)
-                        .offset(y: 2)
+        Canvas { ctx, _ in
+            // Soft grounded shadow
+            ctx.fill(Path(ellipseIn: CGRect(x: 4, y: 56, width: 66, height: 9)), with: .color(.black.opacity(0.16)))
 
-                    Circle()
-                        .fill(
-                            LinearGradient(
-                                colors: [Color(red: 1.0, green: 0.90, blue: 0.46), Color(red: 0.94, green: 0.64, blue: 0.14)],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            )
-                        )
-                        .frame(width: 24, height: 24)
-                        .overlay {
-                            Circle()
-                                .strokeBorder(.white.opacity(0.65), lineWidth: 1.2)
-                        }
+            // (x, baseY, width, height) of the left, centre and right glass blocks.
+            let blocks: [(CGFloat, CGFloat, CGFloat, CGFloat)] = [
+                (5, 57, 17, 19), (23, 59, 21, 32), (45, 61, 20, 22)
+            ]
+            let depth: CGFloat = 5, lift: CGFloat = 4
+            for (x, base, w, h) in blocks {
+                let y = base - h
+                var frontFace = Path(); frontFace.addRoundedRect(in: CGRect(x: x, y: y, width: w, height: h), cornerSize: CGSize(width: 2.5, height: 2.5))
+                var topFace = Path()
+                topFace.move(to: CGPoint(x: x, y: y)); topFace.addLine(to: CGPoint(x: x + w, y: y))
+                topFace.addLine(to: CGPoint(x: x + w + depth, y: y - lift)); topFace.addLine(to: CGPoint(x: x + depth, y: y - lift)); topFace.closeSubpath()
+                var sideFace = Path()
+                sideFace.move(to: CGPoint(x: x + w, y: y)); sideFace.addLine(to: CGPoint(x: x + w + depth, y: y - lift))
+                sideFace.addLine(to: CGPoint(x: x + w + depth, y: base - lift)); sideFace.addLine(to: CGPoint(x: x + w, y: base)); sideFace.closeSubpath()
 
-                    Image(systemName: "star.fill")
-                        .font(.system(size: 11, weight: .bold))
-                        .foregroundStyle(Color(red: 0.80, green: 0.46, blue: 0.06))
-                }
-            } else {
-                ZStack {
-                    Image(systemName: "star.fill")
-                        .font(.system(size: 22, weight: .bold))
-                        .foregroundStyle(Color(red: 0.82, green: 0.52, blue: 0.06))
-                        .offset(y: 1.5)
-
-                    Image(systemName: "star.fill")
-                        .font(.system(size: 22, weight: .bold))
-                        .foregroundStyle(
-                            LinearGradient(
-                                colors: [.white, Color(red: 1.0, green: 0.88, blue: 0.36), Color(red: 0.96, green: 0.64, blue: 0.12)],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            )
-                        )
-                }
+                ctx.fill(sideFace, with: .linearGradient(Gradient(colors: [side, side.opacity(0.78)]), startPoint: CGPoint(x: x + w, y: y), endPoint: CGPoint(x: x + w + depth, y: base)))
+                ctx.fill(frontFace, with: .linearGradient(Gradient(colors: [front.opacity(0.95), front, side.opacity(0.85)]), startPoint: CGPoint(x: x, y: y), endPoint: CGPoint(x: x + w, y: base)))
+                ctx.fill(frontFace, with: .linearGradient(Gradient(colors: [.white.opacity(0.28), .clear]), startPoint: CGPoint(x: x, y: y), endPoint: CGPoint(x: x + w * 0.6, y: y + h * 0.7)))
+                ctx.fill(topFace, with: .linearGradient(Gradient(colors: [.white.opacity(0.75), top]), startPoint: CGPoint(x: x, y: y - lift), endPoint: CGPoint(x: x + w, y: y)))
+                ctx.stroke(frontFace, with: .color(.white.opacity(0.30)), lineWidth: 0.6)
+                ctx.stroke(topFace, with: .color(.white.opacity(0.35)), lineWidth: 0.5)
             }
 
-            HStack(alignment: .bottom, spacing: 3) {
-                isometricBlock(width: 17, height: 19, top: top, front: front, side: side)
-                isometricBlock(width: 20, height: 29, top: top, front: front, side: side)
-                isometricBlock(width: 17, height: 14, top: top, front: front, side: side)
+            let cx: CGFloat = 35, cy: CGFloat = 13
+            if isPaidCoin {
+                // Tilted copper-gold coin with an embossed star.
+                var coin = ctx
+                coin.translateBy(x: cx, y: cy); coin.rotate(by: .degrees(-12))
+                let rim = Path(ellipseIn: CGRect(x: -10 + 2, y: -12, width: 20, height: 25))
+                coin.fill(rim, with: .color(Color(red: 0.62, green: 0.34, blue: 0.08)))
+                let face = Path(ellipseIn: CGRect(x: -10, y: -12.5, width: 20, height: 25))
+                coin.fill(face, with: .linearGradient(Gradient(colors: [Color(red: 1.0, green: 0.82, blue: 0.45), Color(red: 0.86, green: 0.50, blue: 0.16)]), startPoint: CGPoint(x: -8, y: -10), endPoint: CGPoint(x: 8, y: 11)))
+                coin.stroke(Path(ellipseIn: CGRect(x: -8, y: -10.5, width: 16, height: 21)), with: .color(Color(red: 0.70, green: 0.38, blue: 0.10).opacity(0.55)), lineWidth: 1)
+                coin.fill(starPath(center: .zero, outer: 6.2, inner: 2.7), with: .color(Color(red: 1.0, green: 0.86, blue: 0.55)))
+                coin.stroke(face, with: .color(.white.opacity(0.45)), lineWidth: 0.6)
+            } else {
+                // Faceted gold star.
+                let star = starPath(center: CGPoint(x: cx, y: cy), outer: 12.5, inner: 5.4)
+                ctx.fill(starPath(center: CGPoint(x: cx, y: cy + 1.6), outer: 12.5, inner: 5.4), with: .color(Color(red: 0.80, green: 0.50, blue: 0.08)))
+                ctx.fill(star, with: .linearGradient(Gradient(colors: [Color(red: 1.0, green: 0.95, blue: 0.62), Color(red: 0.98, green: 0.72, blue: 0.18)]), startPoint: CGPoint(x: cx - 10, y: cy - 12), endPoint: CGPoint(x: cx + 10, y: cy + 12)))
+                for i in 0..<5 {
+                    let ang = (-90 + Double(i) * 72) * .pi / 180
+                    var f = Path(); f.move(to: CGPoint(x: cx, y: cy))
+                    f.addLine(to: CGPoint(x: cx + 12.5 * cos(ang), y: cy + 12.5 * sin(ang)))
+                    ctx.stroke(f, with: .color(Color(red: 0.86, green: 0.58, blue: 0.10).opacity(0.55)), lineWidth: 0.6)
+                }
+                ctx.stroke(star, with: .color(.white.opacity(0.5)), lineWidth: 0.5)
             }
         }
     }
 
-    private func isometricBlock(width: CGFloat, height: CGFloat, top: Color, front: Color, side: Color) -> some View {
-        ZStack(alignment: .top) {
-            // Front + subtle right bevel
-            RoundedRectangle(cornerRadius: 4, style: .continuous)
-                .fill(
-                    LinearGradient(
-                        colors: [front, side],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    )
-                )
-
-            // Glossy top facet
-            RoundedRectangle(cornerRadius: 3.5, style: .continuous)
-                .fill(
-                    LinearGradient(
-                        colors: [.white.opacity(0.62), top.opacity(0.85)],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    )
-                )
-                .frame(height: 6)
-
-            // Crisp specular glass rim
-            RoundedRectangle(cornerRadius: 4, style: .continuous)
-                .strokeBorder(.white.opacity(0.35), lineWidth: 0.75)
+    private func starPath(center: CGPoint, outer: CGFloat, inner: CGFloat) -> Path {
+        var path = Path()
+        for i in 0..<10 {
+            let r = i.isMultiple(of: 2) ? outer : inner
+            let ang = (-90 + Double(i) * 36) * .pi / 180
+            let pt = CGPoint(x: center.x + r * CGFloat(cos(ang)), y: center.y + r * CGFloat(sin(ang)))
+            if i == 0 { path.move(to: pt) } else { path.addLine(to: pt) }
         }
-        .frame(width: width, height: height)
+        path.closeSubpath()
+        return path
     }
 
     // MARK: - 5. 3D Origami Paper Airplane (Productivity)

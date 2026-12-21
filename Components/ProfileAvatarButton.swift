@@ -8,10 +8,11 @@ struct ProfileAvatarButton: View {
     let onTap: (() -> Void)?
 
     @Environment(\.displayScale) private var displayScale
+    @Environment(AuthSession.self) private var auth: AuthSession?
     @State private var isShowingAccount = false
 
     init(
-        initials: String = "DK",
+        initials: String = "HK",
         theme: AppColorTheme = .ocean,
         onTap: (() -> Void)? = nil
     ) {
@@ -36,16 +37,24 @@ struct ProfileAvatarButton: View {
     private func avatarButton(action: @escaping () -> Void) -> some View {
         Button(action: action) {
             ZStack {
-                Circle()
-                    .fill(Color(uiColor: .secondarySystemFill))
+                // Chữ cái tên chỉ hiện khi đã đăng nhập; chưa đăng nhập hiện hình người mặc định.
+                if let user = auth?.user {
+                    Circle()
+                        .fill(Color(uiColor: .secondarySystemFill))
 
-                Image(systemName: "person.fill")
-                    .font(.system(size: TodayPixelSpec.avatarSymbolSize, weight: .semibold))
-                    .foregroundStyle(.white)
+                    Text(user.initials)
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.9))
+                } else {
+                    Image(systemName: "person.crop.circle.fill")
+                        .resizable()
+                        .foregroundStyle(Color(uiColor: .systemGray3))
+                }
             }
             .frame(width: TodayPixelSpec.avatarSize, height: TodayPixelSpec.avatarSize)
             .frame(minWidth: 44, minHeight: 44)
             .contentShape(Rectangle())
+            .offset(y: TodayPixelSpec.avatarYOffset)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(L10n.text(vi: "Tài khoản", en: "Account"))

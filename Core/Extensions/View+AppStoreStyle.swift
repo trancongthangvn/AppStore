@@ -111,3 +111,50 @@ extension View {
     .frame(maxWidth: .infinity, maxHeight: .infinity)
     .background(AppStoreColors.groupedBackground)
 }
+
+// MARK: - Status Bar Scrim
+
+/// Frosted fade the height of the top safe area so scrolled content never runs under the clock /
+/// Dynamic Island. Fades in over the first 10 pt of scrolling. Apply to a view that contains a `ScrollView`.
+private struct StatusBarScrim: ViewModifier {
+    var external: Binding<CGFloat>?
+    @State private var offset: CGFloat = 0
+    @Environment(\.colorScheme) private var colorScheme
+
+    private static var windowTopInset: CGFloat {
+        let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
+        return scene?.windows.first(where: \.isKeyWindow)?.safeAreaInsets.top ?? scene?.windows.first?.safeAreaInsets.top ?? 0
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .onScrollGeometryChange(for: CGFloat.self) { geometry in
+                geometry.contentOffset.y + geometry.contentInsets.top
+            } action: { _, newValue in
+                offset = newValue
+                external?.wrappedValue = newValue
+            }
+            .overlay(alignment: .top) {
+                GeometryReader { proxy in
+                    // Exactly the status-bar height (hard edge, like the original); never the nav-bar-inflated inset.
+                    let windowTop = Self.windowTopInset
+                    let height = windowTop > 0 ? windowTop : proxy.safeAreaInsets.top
+                    ZStack {
+                        Rectangle().fill(.ultraThinMaterial)
+                        Rectangle().fill(Color.black.opacity(colorScheme == .dark ? 0.25 : 0))
+                    }
+                    .frame(height: height)
+                    .opacity(min(1, max(0, offset / 10)))
+                    .offset(y: -proxy.safeAreaInsets.top)
+                }
+                .allowsHitTesting(false)
+            }
+    }
+}
+
+extension View {
+    /// Keeps scrolled content from colliding with the status bar. `offset` optionally reports the scroll offset.
+    func statusBarScrim(offset: Binding<CGFloat>? = nil) -> some View {
+        modifier(StatusBarScrim(external: offset))
+    }
+}

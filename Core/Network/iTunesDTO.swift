@@ -450,9 +450,9 @@ struct ITunesAppDTO: Decodable, Sendable {
     private static func formatRatingCount(_ count: Int) -> String {
         switch count {
         case 1_000_000...:
-            return String(format: "%.1fM", Double(count) / 1_000_000)
+            return String(format: "%.1f Tr", Double(count) / 1_000_000).replacingOccurrences(of: ".", with: ",")
         case 1_000...:
-            return String(format: "%.1fK", Double(count) / 1_000)
+            return String(format: "%.1f N", Double(count) / 1_000).replacingOccurrences(of: ".", with: ",")
         case 1...:
             return "\(count)"
         default:
@@ -464,14 +464,14 @@ struct ITunesAppDTO: Decodable, Sendable {
         guard let raw, let bytes = Double(raw), bytes > 0 else { return "N/A" }
         let mb = bytes / (1024 * 1024)
         if mb >= 1024 {
-            return String(format: "%.1f GB", mb / 1024)
+            return String(format: "%.1f GB", locale: Locale(identifier: L10n.appleAPILanguageCode), mb / 1024)
         }
-        return String(format: "%.1f MB", mb)
+        return String(format: "%.1f MB", locale: Locale(identifier: L10n.appleAPILanguageCode), mb)
     }
 
     private static func formatLanguages(_ codes: [String]?) -> String {
         guard let codes, !codes.isEmpty else { return "EN" }
         if codes.count == 1 { return codes[0] }
-        return "+\(codes.count - 1) More"
+        return L10n.text(vi: "+\(codes.count - 1) ngôn ngữ", en: "+\(codes.count - 1) More")
     }
 }

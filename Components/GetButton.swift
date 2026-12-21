@@ -21,33 +21,25 @@ struct GetButton: View {
     let appID: UUID
     let initialState: AppActionState
     let hasInAppPurchases: Bool
-    let isCustomApp: Bool
-    let testFlightURL: URL?
-    let customURLScheme: String?
-    let trackId: Int?
+    let launchMode: CustomLaunchMode?
+    let app: AppItem?
     let style: GetButtonStyle
     let showIAPCaption: Bool
     let onOpen: (() -> Void)?
 
     @Environment(AppDownloadStore.self) private var downloadStore: AppDownloadStore?
+    @Environment(StoreManager.self) private var storeManager: StoreManager?
     @Environment(\.openURL) private var openURL
-    @Environment(\.scenePhase) private var scenePhase
 
     // Local fallback state when rendered in an isolated preview without an injected store
     @State private var fallbackStore = AppDownloadStore()
     @State private var isSpinnerRotating = false
     @State private var startImpactTrigger = 0
-    @State private var isCustomAppInstalled = false
-    @State private var resolvedBundleID: String?
 
     init(
         appID: UUID = UUID(),
         initialState: AppActionState,
         hasInAppPurchases: Bool = false,
-        isCustomApp: Bool = false,
-        testFlightURL: URL? = nil,
-        customURLScheme: String? = nil,
-        trackId: Int? = nil,
         style: GetButtonStyle = .tinted,
         showIAPCaption: Bool = false,
         onOpen: (() -> Void)? = nil
@@ -55,10 +47,8 @@ struct GetButton: View {
         self.appID = appID
         self.initialState = initialState
         self.hasInAppPurchases = hasInAppPurchases
-        self.isCustomApp = isCustomApp
-        self.testFlightURL = testFlightURL
-        self.customURLScheme = customURLScheme
-        self.trackId = trackId
+        self.launchMode = nil
+        self.app = nil
         self.style = style
         self.showIAPCaption = showIAPCaption
         self.onOpen = onOpen
@@ -73,10 +63,13 @@ struct GetButton: View {
         self.appID = app.id
         self.initialState = app.defaultAction
         self.hasInAppPurchases = app.hasInAppPurchases
-        self.isCustomApp = app.isCustomApp
-        self.testFlightURL = app.testFlightURL
-        self.customURLScheme = app.customURLScheme
-        self.trackId = app.trackId
+        var mode = app.isCustomApp ? app.launchMode : nil
+        #if targetEnvironment(simulator)
+        // Simulator has no TestFlight: "Nhận" on a Custom App runs the fake download -> "Mở".
+        if case .externalTestFlight = mode { mode = nil }
+        #endif
+        self.launchMode = mode
+        self.app = app
         self.style = style
         self.showIAPCaption = showIAPCaption
         self.onOpen = onOpen
@@ -86,21 +79,17 @@ struct GetButton: View {
         downloadStore ?? fallbackStore
     }
 
-    private var resolvedCustomSchemeURL: URL? {
-        guard isCustomApp,
-              let scheme = customURLScheme?.trimmingCharacters(in: .whitespacesAndNewlines),
-              !scheme.isEmpty else {
-            return nil
-        }
-        // Chấp nhận "tpbank", "tpbank:" hoặc "tpbank://..." đều được.
-        return URL(string: scheme.contains(":") ? scheme : "\(scheme)://")
-    }
-
+    /// Custom Apps never use the simulated download: `.embedded` is always "Mở";
+    /// `.externalTestFlight` stays locked on "Nhận" until its URL scheme is detected as installed.
     private var actionState: AppActionState {
-        if isCustomApp && isCustomAppInstalled {
+        switch launchMode {
+        case .embedded:
             return .open
+        case .externalTestFlight:
+            return storeManager?.installedAppIDs.contains(appID) == true ? .open : .get
+        case nil:
+            return activeStore.state(for: appID, fallback: initialState)
         }
-        return activeStore.state(for: appID, fallback: initialState)
     }
 
     private var isPreparingDownload: Bool {
@@ -122,32 +111,19 @@ struct GetButton: View {
                 Text(
                     style == .onDark
                         ? L10n.text(vi: "Mua in-app", en: "In-App Purchases")
-                        : L10n.text(vi: "Mua\nin-app", en: "In-App\nPurchases")
+                        : L10n.text(vi: "Mua in-app", en: "In-App\nPurchases")
                 )
                     .font(.system(size: style == .onDark ? TodayPixelSpec.iapCaptionFontSize : 8.5, weight: .regular))
                     .lineSpacing(0.5)
                     .multilineTextAlignment(.center)
                     .foregroundStyle(iapCaptionColor)
+                    .lineLimit(style == .onDark ? 1 : 2)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, style == .onDark ? 0 : 2)
                     .transition(.opacity.combined(with: .scale(scale: 0.9)))
             }
         }
         .fixedSize()
-        .onAppear {
-            resolvedBundleID = CustomAppLauncher.cachedBundleID(trackId: trackId)
-            refreshCustomAppInstallationStatus()
-        }
-        .task(id: trackId) {
-            guard isCustomApp, resolvedBundleID == nil else { return }
-            resolvedBundleID = await CustomAppLauncher.resolveBundleID(trackId: trackId)
-            refreshCustomAppInstallationStatus()
-        }
-        .onChange(of: scenePhase) { _, newPhase in
-            if newPhase == .active {
-                refreshCustomAppInstallationStatus()
-            }
-        }
     }
 
     @ViewBuilder
@@ -333,79 +309,61 @@ struct GetButton: View {
 
     // MARK: - Interaction
 
-    /// Cờ nhớ người dùng đã bấm "Tải" -> TestFlight. Dùng làm phương án dự phòng khi app chưa có
-    /// `customURLScheme`: nút chuyển thành "Mở" và dẫn tới trang TestFlight (đã cài thì TestFlight hiện "Mở").
-    private var testFlightRequestedKey: String { "customApp.testFlightRequested.\(appID.uuidString)" }
-
-    private func refreshCustomAppInstallationStatus() {
-        if let url = resolvedCustomSchemeURL, UIApplication.shared.canOpenURL(url) {
-            isCustomAppInstalled = true
-            return
-        }
-        guard isCustomApp else {
-            isCustomAppInstalled = false
-            return
-        }
-        // Hỏi trực tiếp hệ thống app đã cài chưa (chính xác); không hỏi được thì dùng cờ đã bấm Tải.
-        if let id = resolvedBundleID, let installed = CustomAppLauncher.installedState(bundleID: id) {
-            isCustomAppInstalled = installed
-        } else {
-            isCustomAppInstalled = testFlightURL != nil
-                && UserDefaults.standard.bool(forKey: testFlightRequestedKey)
-        }
-    }
-
-    /// Mở thẳng trang tham gia beta của TestFlight bằng scheme `itms-beta://` (giữ nguyên mã `/join/XXXX`),
-    /// tránh trường hợp universal link chỉ bật app TestFlight mà không đi tới link. Lỗi thì quay về https.
-    private func openTestFlight(_ url: URL) {
-        guard url.host?.lowercased() == "testflight.apple.com",
-              var comps = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
-            openURL(url)
-            return
-        }
-        comps.scheme = "itms-beta"
-        guard let betaURL = comps.url else {
-            openURL(url)
-            return
-        }
-        UIApplication.shared.open(betaURL, options: [:]) { success in
-            if !success { UIApplication.shared.open(url) }
-        }
-    }
-
     private func handleTap() {
+        switch launchMode {
+        case .embedded:
+            startImpactTrigger += 1
+            if let app { storeManager?.activeEmbeddedApp = app }
+            onOpen?()
+            return
+
+        case .externalTestFlight(let testFlightURL, let urlScheme):
+            startImpactTrigger += 1
+            // Có scheme: thử mở thẳng app trước (kể cả khi nút đang là "Nhận"). Mở được = app đã cài, nhớ lại để nút thành "Mở".
+            // Không mở được (chưa cài / đã xóa) mới chuyển sang link TestFlight.
+            let id = appID
+            let tryBundleThenTestFlight = {
+                // Không có/không mở được bằng scheme: thử mở theo bundle ID (app đã cài), cuối cùng mới tới TestFlight.
+                if let bid = CustomAppLauncher.cachedBundleID(trackId: app?.trackId),
+                   CustomAppLauncher.installedState(bundleID: bid) == true,
+                   CustomAppLauncher.open(bundleID: bid) {
+                    storeManager?.setInstalled(true, for: id)
+                    onOpen?()
+                } else {
+                    CustomAppLauncher.openTestFlight(testFlightURL)
+                }
+            }
+            if let url = Self.launchURL(scheme: urlScheme) {
+                openURL(url) { accepted in
+                    storeManager?.setInstalled(accepted, for: id)
+                    if accepted { onOpen?() } else { tryBundleThenTestFlight() }
+                }
+            } else {
+                tryBundleThenTestFlight()
+            }
+            return
+
+        case nil:
+            break
+        }
+
         switch actionState {
         case .get, .price, .cloud:
             startImpactTrigger += 1
-            if isCustomApp, let testFlightURL {
-                #if targetEnvironment(simulator)
-                // On Simulator (no TestFlight app), keep simulated download animation for UI testing
-                activeStore.startDownload(for: appID, initialState: initialState)
-                #else
-                UserDefaults.standard.set(true, forKey: testFlightRequestedKey)
-                refreshCustomAppInstallationStatus()
-                openTestFlight(testFlightURL)
-                #endif
-            } else {
-                activeStore.startDownload(for: appID, initialState: initialState)
-            }
+            activeStore.startDownload(for: appID, initialState: initialState)
         case .downloading:
             startImpactTrigger += 1
             activeStore.cancelDownload(for: appID, initialState: initialState)
         case .open:
             startImpactTrigger += 1
-            if isCustomApp {
-                if let url = resolvedCustomSchemeURL, UIApplication.shared.canOpenURL(url) {
-                    openURL(url)
-                } else if let id = resolvedBundleID, CustomAppLauncher.open(bundleID: id) {
-                    // Đã mở thẳng app bằng bundle ID.
-                } else if let testFlightURL {
-                    // Chưa có scheme: mở qua TestFlight (app đã cài sẽ có nút "Mở").
-                    openTestFlight(testFlightURL)
-                }
-            }
             onOpen?()
         }
+    }
+
+    private static func launchURL(scheme: String) -> URL? {
+        let trimmed = scheme.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        return URL(string: "\(trimmed)://open?from=appstoreclone")
     }
 }
 

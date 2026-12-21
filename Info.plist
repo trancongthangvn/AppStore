@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- URL schemes of standalone Custom Apps (CustomLaunchMode.externalTestFlight), WITHOUT "://".
+	     Add one <string> per app scheme so UIApplication.canOpenURL can detect an installed app. -->
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+	</array>
+	<!-- Lets other apps send the user back to the clone: appstoreclone://open?... -->
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.duykhanh.AppStore.url</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>appstoreclone</string>
+			</array>
+		</dict>
+	</array>
+	<!-- Cho phép gọi trang quản trị chạy trong mạng nội bộ (http://localhost / IP LAN). -->
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
+</dict>
+</plist>

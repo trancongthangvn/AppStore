@@ -1,17 +1,14 @@
 import SwiftUI
 import UIKit
 
-/// Ultra-fast cached remote image view with **0ms synchronous RAM cache hit**:
-/// - If `ImageCache.shared.cachedMemoryImage` hits in RAM, renders `Image(uiImage:)` directly on
-///   the very first frame (zero `@State` delay, zero placeholder flash, zero fade-in animation).
-/// - Only starts a network `.task(id: url)` when RAM cache misses, fading in smoothly over `0.15s`.
+/// Remote image view: RAM cache hit renders on the very first frame; otherwise the original URL is
+/// downloaded with `URLSession.shared` and faded in. `targetSize` is kept for call-site compatibility.
 struct CachedAsyncImage<Placeholder: View>: View {
     let url: URL?
     let contentMode: ContentMode
     let targetSize: CGSize?
     private let placeholder: () -> Placeholder
 
-    @Environment(\.displayScale) private var displayScale
     @State private var fetchedImage: UIImage?
     @State private var fetchedURL: URL?
     @State private var didFadeIn = false
@@ -28,10 +25,16 @@ struct CachedAsyncImage<Placeholder: View>: View {
         self.placeholder = placeholder
     }
 
+    /// URL actually requested (downsized for banners/icons when `targetSize` is known).
+    private var effectiveURL: URL? {
+        url.map { ImageCache.sized($0, for: targetSize) }
+    }
+
     var body: some View {
+        let url = effectiveURL
         // 0ms synchronous RAM cache check directly on MainThread
         let memoryHit: UIImage? = url.flatMap {
-            ImageCache.shared.cachedMemoryImage(for: $0, targetSize: targetSize, scale: displayScale)
+            ImageCache.shared.cachedMemoryImage(for: $0)
         }
 
         if let memoryHit {
@@ -55,8 +58,8 @@ struct CachedAsyncImage<Placeholder: View>: View {
                     return
                 }
 
-                // Double-check RAM cache in case prefetch finished just before .task ran
-                if let cached = ImageCache.shared.cachedMemoryImage(for: url, targetSize: targetSize, scale: displayScale) {
+                // Double-check RAM cache in case another view finished loading this URL first
+                if let cached = ImageCache.shared.cachedMemoryImage(for: url) {
                     fetchedImage = cached
                     fetchedURL = url
                     didFadeIn = true
@@ -67,25 +70,15 @@ struct CachedAsyncImage<Placeholder: View>: View {
                 fetchedURL = nil
                 didFadeIn = false
 
-                let fetchStart = CFAbsoluteTimeGetCurrent()
-                guard let downloaded = await ImageCache.shared.image(
-                    for: url,
-                    targetSize: targetSize,
-                    scale: displayScale
-                ), !Task.isCancelled else {
+                guard let downloaded = await ImageCache.shared.image(for: url),
+                      !Task.isCancelled else {
                     return
                 }
 
-                let elapsedMs = (CFAbsoluteTimeGetCurrent() - fetchStart) * 1000
                 fetchedImage = downloaded
                 fetchedURL = url
-                if elapsedMs <= 25 {
-                    // Instant snap-in for fast disk-cache / in-flight prefetch hits (zero perceived lag)
+                withAnimation(.easeOut(duration: 0.12)) {
                     didFadeIn = true
-                } else {
-                    withAnimation(.easeOut(duration: 0.12)) {
-                        didFadeIn = true
-                    }
                 }
             }
         }

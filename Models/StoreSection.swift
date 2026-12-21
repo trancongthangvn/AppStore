@@ -45,6 +45,4 @@ enum StoreSectionKind: Hashable, Sendable {
     /// Full-width editorial card inserted mid-feed to break visual rhythm.
     case editorialSpotlight(EditorialItem)
 
-    /// Vertical category directory list with colored SF Symbol badges and disclosure chevrons.
-    case topCategories(title: String, categories: [AppCategoryItem])
 }

@@ -26,16 +26,7 @@ struct CategoryPillsBar: View {
                         }
                         .buttonStyle(.plain)
                     } else {
-                        NavigationLink(
-                            value: SeeAllAppsRoute(
-                                title: category.name,
-                                apps: MockData.apps(for: category),
-                                showRank: false
-                            )
-                        ) {
-                            pillLabel(for: category)
-                        }
-                        .buttonStyle(.plain)
+                        pillLabel(for: category)
                     }
                 }
             }
@@ -69,8 +60,8 @@ struct CategoryPillsBar: View {
 #Preview("Light Mode") {
     NavigationStack {
         VStack(spacing: AppStoreSpacing.lg) {
-            CategoryPillsBar(categories: MockData.appCategories)
-            CategoryPillsBar(categories: MockData.gameCategories)
+            CategoryPillsBar(categories: AppleGenreCatalog.appGenres.map(AppCategoryItem.init(genre:)))
+            CategoryPillsBar(categories: AppleGenreCatalog.gameGenres.map(AppCategoryItem.init(genre:)))
         }
         .padding(.vertical, AppStoreSpacing.md)
         .background(AppStoreColors.background)
@@ -88,7 +79,7 @@ struct CategoryPillsBar: View {
 #Preview("Dark Mode") {
     NavigationStack {
         VStack(spacing: AppStoreSpacing.lg) {
-            CategoryPillsBar(categories: MockData.gameCategories)
+            CategoryPillsBar(categories: AppleGenreCatalog.gameGenres.map(AppCategoryItem.init(genre:)))
         }
         .padding(.vertical, AppStoreSpacing.md)
         .background(AppStoreColors.background)

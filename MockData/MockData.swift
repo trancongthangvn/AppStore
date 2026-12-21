@@ -1049,38 +1049,6 @@ enum MockData {
         )
     ]
 
-    // MARK: - Categories (8 App Categories + 8 Game Categories)
-
-    static let appCategories: [AppCategoryItem] = [
-        AppCategoryItem(name: "Giải Trí", iconSymbol: "popcorn.fill", color: .sunset, sectionType: .app),
-        AppCategoryItem(name: "Mạng Xã Hội", iconSymbol: "bubble.left.and.bubble.right.fill", color: .crimson, sectionType: .app),
-        AppCategoryItem(name: "Lối Sống", iconSymbol: "chair.lounge.fill", color: .amber, sectionType: .app),
-        AppCategoryItem(name: "Hiệu Suất", iconSymbol: "checkmark.circle.fill", color: .emerald, sectionType: .app),
-        AppCategoryItem(name: "Ảnh & Video", iconSymbol: "camera.fill", color: .ocean, sectionType: .app),
-        AppCategoryItem(name: "Tài Chính", iconSymbol: "chart.pie.fill", color: .forest, sectionType: .app),
-        AppCategoryItem(name: "Giáo Dục", iconSymbol: "graduationcap.fill", color: .violet, sectionType: .app),
-        AppCategoryItem(name: "Sức Khoẻ", iconSymbol: "heart.fill", color: .teal, sectionType: .app)
-    ]
-
-    static let gameCategories: [AppCategoryItem] = [
-        AppCategoryItem(name: "Hành Động", iconSymbol: "burst.fill", color: .sunset, sectionType: .game),
-        AppCategoryItem(name: "Đua Xe", iconSymbol: "flag.checkered", color: .slate, sectionType: .game),
-        AppCategoryItem(name: "Chiến Thuật", iconSymbol: "shield.lefthalf.filled", color: .crimson, sectionType: .game),
-        AppCategoryItem(name: "Nhập Vai", iconSymbol: "flame.fill", color: .indigo, sectionType: .game),
-        AppCategoryItem(name: "Giải Đố", iconSymbol: "puzzlepiece.extension.fill", color: .teal, sectionType: .game),
-        AppCategoryItem(name: "Phiêu Lưu", iconSymbol: "map.fill", color: .amber, sectionType: .game),
-        AppCategoryItem(name: "Mô Phỏng", iconSymbol: "cube.fill", color: .forest, sectionType: .game),
-        AppCategoryItem(name: "Thể Thao", iconSymbol: "sportscourt.fill", color: .ocean, sectionType: .game)
-    ]
-
-    static let arcadeCategories: [AppCategoryItem] = [
-        AppCategoryItem(name: "Chiến Thuật", iconSymbol: "shield.lefthalf.filled", color: .emerald, sectionType: .game),
-        AppCategoryItem(name: "Hành Động", iconSymbol: "burst.fill", color: .sunset, sectionType: .game),
-        AppCategoryItem(name: "Giải Đố", iconSymbol: "puzzlepiece.extension.fill", color: .ocean, sectionType: .game),
-        AppCategoryItem(name: "Gia Đình", iconSymbol: "figure.2.and.child.holdinghands", color: .crimson, sectionType: .game),
-        AppCategoryItem(name: "Thể Thao", iconSymbol: "sportscourt.fill", color: .indigo, sectionType: .game)
-    ]
-
     // MARK: - Curated Collections & Charts
 
     /// Free/freemium apps ordered by chart rank (9 apps = 3 full 3-row columns).
@@ -1136,22 +1104,6 @@ enum MockData {
     /// Handpicked essential apps for discovery sections.
     static var essentialApps: [AppItem] {
         editorsChoiceApps
-    }
-
-    /// Filters catalog items matching a specific category, with a section-type fallback so lists are always populated.
-    static func apps(for category: AppCategoryItem) -> [AppItem] {
-        if arcadeCategories.contains(where: { $0.name == category.name }) {
-            return arcadeGames
-        }
-        let exact = allApps.filter {
-            $0.sectionType == category.sectionType &&
-            $0.category.caseInsensitiveCompare(category.name) == .orderedSame
-        }
-        let remainder = allApps.filter {
-            $0.sectionType == category.sectionType &&
-            !exact.contains($0)
-        }
-        return exact + remainder.prefix(max(0, 6 - exact.count))
     }
 
     /// Trending App Store search suggestions displayed on the Search tab.

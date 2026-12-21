@@ -17,3 +17,4 @@ DerivedData/
 .DS_Store
 *.swp
 *~.nib
+build/

@@ -6,13 +6,13 @@ struct TodayView: View {
     var onAccountTap: (() -> Void)? = nil
     var onSelectApp: ((AppItem) -> Void)? = nil
 
-    @Environment(AppStoreDataStore.self) private var dataStore: AppStoreDataStore?
+    @Environment(StoreManager.self) private var storeManager: StoreManager?
     @Environment(\.displayScale) private var displayScale
     @Namespace private var editorialNamespace
     @State private var selectedEditorial: EditorialItem?
 
     private var days: [TodayDayGroup] {
-        if let live = dataStore?.todayDays, !live.isEmpty {
+        if let live = storeManager?.todayDays, !live.isEmpty {
             return live
         }
         return [
@@ -21,36 +21,26 @@ struct TodayView: View {
     }
 
     private var compactSpotlightApp: AppItem? {
-        let games = dataStore?.topFreeGames ?? MockData.topGames
+        let games = storeManager?.topFreeGames ?? MockData.topGames
         return games.dropFirst(1).first ?? games.first
     }
 
     private var todayInAppEvents: [InAppEventItem] {
-        let gameEvents = dataStore?.gameInAppEvents ?? MockData.gameInAppEvents
-        let appEvents = dataStore?.appInAppEvents ?? MockData.appInAppEvents
+        let gameEvents = storeManager?.gameInAppEvents ?? MockData.gameInAppEvents
+        let appEvents = storeManager?.appInAppEvents ?? MockData.appInAppEvents
         return Array(gameEvents.prefix(2)) + Array(appEvents.prefix(2))
     }
 
-    private var isInitialLoading: Bool {
-        dataStore?.isInitialLoading ?? false
-    }
-
-    private var isLoadingMore: Bool {
-        dataStore?.isLoadingMoreToday ?? false
-    }
-
+    /// "3 tháng 12" (vi) / "December 3" (en).
     private var todayDateLabel: String {
-        let now = Date.now
-        let calendar = Calendar.current
-        let day = calendar.component(.day, from: now)
-        let month = calendar.component(.month, from: now)
-        let englishDate = now.formatted(
-            Date.FormatStyle()
-                .month(.wide)
-                .day()
-                .locale(Locale(identifier: "en_US"))
-        )
-        return L10n.text(vi: "\(day) tháng \(month)", en: englishDate)
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: L10n.appleAPILanguageCode)
+        formatter.setLocalizedDateFormatFromTemplate("dMMMM")
+        return formatter.string(from: .now)
+    }
+
+    private var isInitialLoading: Bool {
+        storeManager?.isInitialLoading ?? false
     }
 
     var body: some View {
@@ -65,10 +55,9 @@ struct TodayView: View {
                             .foregroundStyle(AppStoreColors.primaryText)
 
                         Text(todayDateLabel)
-                            .font(.system(size: 21, weight: .bold))
-                            .foregroundStyle(AppStoreColors.secondaryText)
+                            .font(.system(size: TodayPixelSpec.dateLabelFontSize, weight: .semibold))
+                            .foregroundStyle(.secondary)
                             .lineLimit(1)
-                            .minimumScaleFactor(0.85)
                     }
 
                     Spacer(minLength: 8)
@@ -111,13 +100,6 @@ struct TodayView: View {
                         )
                         .matchedTransitionSource(id: editorial.id, in: editorialNamespace)
                         .padding(.horizontal, TodayPixelSpec.horizontalPadding)
-                        .onAppear {
-                            if dayIndex >= days.count - 1 && cardIndex >= max(dayGroup.cards.count - 2, 0) {
-                                Task {
-                                    await dataStore?.loadMoreTodayDays()
-                                }
-                            }
-                        }
 
                         // Compact 186pt Ad Spotlight Card directly below Card 1
                         if dayIndex == 0 && cardIndex == 0, let spotlightApp = compactSpotlightApp {
@@ -131,7 +113,7 @@ struct TodayView: View {
                         if (dayIndex == 0 && cardIndex == 2) || (dayIndex > 0 && dayIndex.isMultiple(of: 2) && cardIndex == 1) {
                             VStack(alignment: .leading, spacing: AppStoreSpacing.sm) {
                                 SectionHeaderView(
-                                    title: L10n.text(vi: "Sự kiện trong ứng dụng", en: "In-App Events"),
+                                    title: L10n.text(vi: "Sự Kiện Trong Ứng Dụng", en: "In-App Events"),
                                     subtitle: L10n.text(vi: "Đang diễn ra trên App Store", en: "Happening now on the App Store"),
                                     actionTitle: nil,
                                     showTopDivider: true
@@ -143,25 +125,24 @@ struct TodayView: View {
                     }
                 }
 
-                if isLoadingMore {
-                    HStack {
-                        Spacer()
-                        ProgressView()
-                            .controlSize(.regular)
-                        Spacer()
-                    }
-                    .padding(.vertical, AppStoreSpacing.md)
-                }
+                Color.clear.frame(height: 1)
+                    .onAppear { storeManager?.loadMoreDays() }
+
+                StoreFooterView(kind: .today)
             }
             .appStoreShimmer(isLoading: isInitialLoading)
             .padding(.bottom, TodayPixelSpec.bottomSafePadding)
         }
         .scrollIndicators(.hidden)
         .appStoreSoftScrollEdge()
+        .statusBarScrim()
         .background(AppStoreColors.background)
+        .navigationTitle(L10n.text(vi: "Hôm nay", en: "Today"))
         .toolbarVisibility(.hidden, for: .navigationBar)
         .refreshable {
-            await dataStore?.refresh()
+            // Reload in the background so the pull spinner closes right away (no tall empty gap).
+            Task { await storeManager?.refresh() }
+            try? await Task.sleep(for: .milliseconds(450))
         }
         .fullScreenCover(item: $selectedEditorial) { editorial in
             EditorialStoryDetailView(item: editorial) { app in
@@ -185,7 +166,7 @@ private struct TodayPreviewWrapper: View {
                 }
         }
         .environment(AppDownloadStore())
-        .environment(AppStoreDataStore())
+        .environment(StoreManager())
     }
 }
 

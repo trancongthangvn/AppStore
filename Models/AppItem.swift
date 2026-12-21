@@ -34,6 +34,24 @@ enum AppActionState: Hashable, Codable, Sendable {
 // MARK: - Screenshot Mock
 
 /// Lightweight mock screenshot model rendered as a rich SwiftUI preview card on App Detail.
+// MARK: - Custom Launch Mode
+
+/// How a Custom App is opened from the clone. Configure with ONE line per app in `CustomAppsCatalog`.
+enum CustomLaunchMode: Hashable, Codable, Sendable {
+    /// Logic 1: runs inside the clone. `moduleId` is switched on in `EmbeddedAppHostView`.
+    case embedded(moduleId: String)
+    /// Logic 2: installed via TestFlight, then opened standalone through `urlScheme` (empty = unknown yet).
+    case externalTestFlight(testFlightURL: URL, urlScheme: String)
+
+    /// Convenience for `https://testflight.apple.com/join/<code>`.
+    static func testFlight(join code: String, scheme: String = "") -> CustomLaunchMode {
+        .externalTestFlight(
+            testFlightURL: URL(string: "https://testflight.apple.com/join/\(code)") ?? URL(string: "https://testflight.apple.com")!,
+            urlScheme: scheme
+        )
+    }
+}
+
 struct ScreenshotMock: Identifiable, Hashable, Codable, Sendable {
     let id: UUID
     let title: String
@@ -94,8 +112,14 @@ struct AppItem: Identifiable, Hashable, Codable, Sendable {
     let isCustomApp: Bool
     let localIconName: String?
     let localScreenshotNames: [String]
-    let testFlightURL: URL?
-    let customURLScheme: String?
+    /// `nil` for regular Apple apps; set for the 13 Custom Apps.
+    let launchMode: CustomLaunchMode?
+
+    /// TestFlight link when this app uses `.externalTestFlight`.
+    var testFlightURL: URL? {
+        if case .externalTestFlight(let url, _) = launchMode { return url }
+        return nil
+    }
 
     /// Alias preserving compatibility with existing views referencing `artworkURL`.
     var artworkURL: URL? { iconURL }
@@ -131,8 +155,7 @@ struct AppItem: Identifiable, Hashable, Codable, Sendable {
         isCustomApp: Bool = false,
         localIconName: String? = nil,
         localScreenshotNames: [String] = [],
-        testFlightURL: URL? = nil,
-        customURLScheme: String? = nil
+        launchMode: CustomLaunchMode? = nil
     ) {
         self.id = id
         self.trackId = trackId
@@ -163,8 +186,7 @@ struct AppItem: Identifiable, Hashable, Codable, Sendable {
         self.isCustomApp = isCustomApp
         self.localIconName = localIconName
         self.localScreenshotNames = localScreenshotNames
-        self.testFlightURL = testFlightURL
-        self.customURLScheme = customURLScheme
+        self.launchMode = launchMode
     }
 
     /// Returns a copy with an updated `chartRank` while preserving all metadata and Custom App fields.
@@ -199,13 +221,12 @@ struct AppItem: Identifiable, Hashable, Codable, Sendable {
             isCustomApp: isCustomApp,
             localIconName: localIconName,
             localScreenshotNames: localScreenshotNames,
-            testFlightURL: testFlightURL,
-            customURLScheme: customURLScheme
+            launchMode: launchMode
         )
     }
 
     /// Formatted single-decimal rating string (e.g. "4.8").
     var formattedRating: String {
-        String(format: "%.1f", rating)
+        String(format: "%.1f", locale: Locale(identifier: L10n.appleAPILanguageCode), rating)
     }
 }

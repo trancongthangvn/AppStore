@@ -285,6 +285,9 @@ struct EditorialCardView: View {
         return nil
     }
 
+    /// Top inset for fallback hero artwork (icon / symbol): keeps it above the lower text stack.
+    private static let heroFallbackTopInset: CGFloat = 40
+
     private var heroArtworkBackground: some View {
         ZStack {
             item.heroTheme.gradient
@@ -296,7 +299,6 @@ struct EditorialCardView: View {
                             .resizable()
                             .scaledToFill()
                     }
-                    .scaleEffect(TodayPixelSpec.heroImageScale)
                     .clipped()
             } else if let heroImageURL = item.primaryApp?.screenshotURLs.first ?? item.primaryApp?.screenshots.first?.imageURL {
                 CachedAsyncImage(
@@ -309,14 +311,23 @@ struct EditorialCardView: View {
                 .scaleEffect(TodayPixelSpec.heroImageScale)
                 .clipped()
             } else if let primaryApp = item.primaryApp, primaryApp.localIconName != nil || primaryApp.iconURL != nil {
+                // Keep the icon in the clear upper area so it never collides with the text stack.
                 AppIconView(app: primaryApp, size: .large)
                     .shadow(color: .black.opacity(0.28), radius: 20, y: 10)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                    .padding(.top, Self.heroFallbackTopInset)
             } else {
                 Image(systemName: item.heroSymbol)
                     .font(.system(size: 148, weight: .semibold))
                     .symbolRenderingMode(.hierarchical)
                     .foregroundStyle(.white.opacity(0.24))
-                    .offset(y: -12)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                    .padding(.top, Self.heroFallbackTopInset)
+            }
+
+            // Animated App Preview replaces the static poster once its first frame is ready.
+            if let primaryApp = item.primaryApp {
+                AppPreviewVideoLayer(app: primaryApp)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -330,10 +341,10 @@ struct EditorialCardView: View {
 
         return LinearGradient(
             stops: [
-                .init(color: .clear, location: 0.42),
-                .init(color: baseTone.opacity(0.35), location: 0.58),
-                .init(color: Color.black.opacity(0.72), location: 0.78),
-                .init(color: Color.black.opacity(0.88), location: 1.0)
+                .init(color: .clear, location: 0.32),
+                .init(color: baseTone.opacity(0.45), location: 0.50),
+                .init(color: Color.black.opacity(0.80), location: 0.75),
+                .init(color: Color.black.opacity(0.92), location: 1.0)
             ],
             startPoint: .top,
             endPoint: .bottom
