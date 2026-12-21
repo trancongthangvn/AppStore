@@ -322,24 +322,16 @@ struct GetButton: View {
             // Có scheme: thử mở thẳng app trước (kể cả khi nút đang là "Nhận"). Mở được = app đã cài, nhớ lại để nút thành "Mở".
             // Không mở được (chưa cài / đã xóa) mới chuyển sang link TestFlight.
             let id = appID
-            let tryBundleThenTestFlight = {
-                // Không có/không mở được bằng scheme: thử mở theo bundle ID (app đã cài), cuối cùng mới tới TestFlight.
-                if let bid = CustomAppLauncher.cachedBundleID(trackId: app?.trackId),
-                   CustomAppLauncher.installedState(bundleID: bid) == true,
-                   CustomAppLauncher.open(bundleID: bid) {
-                    storeManager?.setInstalled(true, for: id)
-                    onOpen?()
-                } else {
-                    CustomAppLauncher.openTestFlight(testFlightURL)
-                }
-            }
             if let url = Self.launchURL(scheme: urlScheme) {
                 openURL(url) { accepted in
                     storeManager?.setInstalled(accepted, for: id)
-                    if accepted { onOpen?() } else { tryBundleThenTestFlight() }
+                    if accepted { onOpen?() } else { CustomAppLauncher.openTestFlight(testFlightURL) }
                 }
             } else {
-                tryBundleThenTestFlight()
+                // Chưa có URL scheme: không dò được app đã cài. Bấm "Nhận" -> sang TestFlight và nhớ để nút thành "Mở";
+                // bấm "Mở" -> quay lại trang TestFlight của app (đã cài sẽ có nút Mở/Open, chưa cài thì Cài đặt).
+                if storeManager?.installedAppIDs.contains(id) != true { storeManager?.setInstalled(true, for: id) }
+                CustomAppLauncher.openTestFlight(testFlightURL)
             }
             return
 

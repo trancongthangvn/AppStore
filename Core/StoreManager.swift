@@ -62,44 +62,13 @@ final class StoreManager {
         var installed: Set<UUID> = confirmedInstalledIDs
         for placement in CustomAppsCatalog.placements {
             guard case .externalTestFlight(_, let scheme) = placement.app.launchMode else { continue }
-            // Không cần scheme: hỏi hệ thống theo bundle ID (tra từ trackId, có cache).
-            if let bid = CustomAppLauncher.cachedBundleID(trackId: placement.app.trackId),
-               CustomAppLauncher.installedState(bundleID: bid) == true {
-                installed.insert(placement.app.id)
-            } else if let bid = CustomAppLauncher.cachedBundleID(trackId: placement.app.trackId),
-                      CustomAppLauncher.installedState(bundleID: bid) == false {
-                installed.remove(placement.app.id)
-                var ids = confirmedInstalledIDs; ids.remove(placement.app.id)
-                UserDefaults.standard.set(ids.map(\.uuidString), forKey: Self.confirmedKey)
-                continue
-            }
             let trimmed = scheme.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !trimmed.isEmpty, let url = URL(string: "\(trimmed)://") else { continue }
             if UIApplication.shared.canOpenURL(url) { installed.insert(placement.app.id) }
         }
         if installed != installedAppIDs { installedAppIDs = installed }
-        resolveBundleIDsIfNeeded()
     }
 
-    /// Tra bundle ID (một lần, cache) cho các Custom App TestFlight có trackId thật rồi kiểm tra lại.
-    private func resolveBundleIDsIfNeeded() {
-        let missing = CustomAppsCatalog.placements.compactMap { p -> Int? in
-            guard case .externalTestFlight = p.app.launchMode, let t = p.app.trackId, t > 0,
-                  CustomAppLauncher.cachedBundleID(trackId: t) == nil else { return nil }
-            return t
-        }
-        guard !missing.isEmpty, !isResolvingBundleIDs, !didResolveBundleIDs else { return }
-        isResolvingBundleIDs = true
-        didResolveBundleIDs = true
-        Task { [weak self] in
-            for t in Set(missing) { _ = await CustomAppLauncher.resolveBundleID(trackId: t) }
-            guard let self else { return }
-            self.isResolvingBundleIDs = false
-            self.refreshInstallStates()
-        }
-    }
-    private var isResolvingBundleIDs = false
-    private var didResolveBundleIDs = false
 
     // MARK: Loading state
 
