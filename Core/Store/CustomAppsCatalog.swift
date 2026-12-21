@@ -85,7 +85,7 @@ enum CustomAppsCatalog {
                     "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/b1/03/1a/b1031a49-5438-057e-0dc4-7da66d6c9e43/d4fe4b6b-f576-4d7e-a235-e318dbee91b4_iPhoneSmall_4.jpg/1920x1920bb.jpg",
                     "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/a5/d3/c5/a5d3c5dc-b201-37d2-834d-1feeb3bb613d/152ba547-ea11-4376-bc6c-a8184fa49a8d_iPhoneSmall_6.jpg/1920x1920bb.jpg"
                 ].compactMap(URL.init(string:)),
-                storeURL: URL(string: "https://testflight.apple.com/join/r1pBjWUf"),
+                storeURL: URL(string: "https://testflight.apple.com/join/aWavVVHx"),
                 priceValue: 0,
                 defaultAction: .get,
                 hasInAppPurchases: false,
@@ -113,7 +113,7 @@ enum CustomAppsCatalog {
                     "custom_tpbank_shot_2",
                     "custom_tpbank_shot_3"
                 ],
-                testFlightURL: URL(string: "https://testflight.apple.com/join/r1pBjWUf"),
+                testFlightURL: URL(string: "https://testflight.apple.com/join/aWavVVHx"),
                 customURLScheme: nil
             ),
             replaceTargetTrackId: 450_464_147,
@@ -145,7 +145,7 @@ enum CustomAppsCatalog {
                     "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/bb/14/e3/bb14e30b-1696-34e5-f11f-c92ba3c9d599/47f47db3-a1fb-4f8d-8d02-503f27e13f09_5.5-en-4.png/1920x1920bb.png",
                     "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/f0/a5/09/f0a50966-0c8f-24f8-56bb-a3a1de857705/7b5e0e26-6094-4293-86fd-75a187704c82_5.5-en-5.png/1920x1920bb.png"
                 ].compactMap(URL.init(string:)),
-                storeURL: URL(string: "https://testflight.apple.com/join/S8v4kpGb"),
+                storeURL: URL(string: "https://testflight.apple.com/join/r6MjN9sk"),
                 priceValue: 0,
                 defaultAction: .get,
                 hasInAppPurchases: false,
@@ -173,7 +173,7 @@ enum CustomAppsCatalog {
                     "custom_vcb_shot_2",
                     "custom_vcb_shot_3"
                 ],
-                testFlightURL: URL(string: "https://testflight.apple.com/join/S8v4kpGb"),
+                testFlightURL: URL(string: "https://testflight.apple.com/join/r6MjN9sk"),
                 customURLScheme: nil
             ),
             replaceTargetTrackId: 561_433_133,
@@ -205,7 +205,7 @@ enum CustomAppsCatalog {
                     "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/3d/24/91/3d2491a1-167a-97b4-c31c-820211a70b3b/a1b5a2fe-4dd2-46ca-8ca7-8d6c3648c0fc_5.5_iPhone_-_04.png/1920x1920bb.png",
                     "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/52/26/1c/52261cea-0ae5-cb2c-628a-3e570e61a90c/b7548062-9076-4402-a7af-0f518af2264c_5.5_iPhone_-_05.png/1920x1920bb.png"
                 ].compactMap(URL.init(string:)),
-                storeURL: URL(string: "https://testflight.apple.com/join/kTWWRrkb"),
+                storeURL: URL(string: "https://testflight.apple.com/join/KFYZyQAa"),
                 priceValue: 0,
                 defaultAction: .get,
                 hasInAppPurchases: false,
@@ -233,7 +233,7 @@ enum CustomAppsCatalog {
                     "custom_mbbank_shot_2",
                     "custom_mbbank_shot_3"
                 ],
-                testFlightURL: URL(string: "https://testflight.apple.com/join/kTWWRrkb"),
+                testFlightURL: URL(string: "https://testflight.apple.com/join/KFYZyQAa"),
                 customURLScheme: nil
             ),
             replaceTargetTrackId: 1_205_807_363,
@@ -265,7 +265,7 @@ enum CustomAppsCatalog {
                     "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/3d/24/91/3d2491a1-167a-97b4-c31c-820211a70b3b/a1b5a2fe-4dd2-46ca-8ca7-8d6c3648c0fc_5.5_iPhone_-_04.png/1920x1920bb.png",
                     "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/52/26/1c/52261cea-0ae5-cb2c-628a-3e570e61a90c/b7548062-9076-4402-a7af-0f518af2264c_5.5_iPhone_-_05.png/1920x1920bb.png"
                 ].compactMap(URL.init(string:)),
-                storeURL: URL(string: "https://testflight.apple.com/join/SjFUjgDM"),
+                storeURL: URL(string: "https://testflight.apple.com/join/KFYZyQAa"),
                 priceValue: 0,
                 defaultAction: .get,
                 hasInAppPurchases: false,
@@ -293,7 +293,7 @@ enum CustomAppsCatalog {
                     "custom_mbbank_connect_shot_2",
                     "custom_mbbank_connect_shot_3"
                 ],
-                testFlightURL: URL(string: "https://testflight.apple.com/join/SjFUjgDM"),
+                testFlightURL: URL(string: "https://testflight.apple.com/join/KFYZyQAa"),
                 customURLScheme: nil
             ),
             replaceTargetTrackId: nil,
@@ -325,7 +325,7 @@ enum CustomAppsCatalog {
                     "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/54/9f/7b/549f7bac-c60d-de66-0c76-e294a5bb0a89/3_1242x2208_ios_Banner.png/1920x1920bb.png",
                     "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/f4/91/39/f491391a-a676-446c-7158-3dd20fc895ce/5_1242x2208_ios_Banner.png/1920x1920bb.png"
                 ].compactMap(URL.init(string:)),
-                storeURL: URL(string: "https://testflight.apple.com/join/TBkrfJA2"),
+                storeURL: URL(string: "https://testflight.apple.com/join/E2bw4Y4d"),
                 priceValue: 0,
                 defaultAction: .get,
                 hasInAppPurchases: false,
@@ -353,7 +353,7 @@ enum CustomAppsCatalog {
                     "custom_bidv_shot_2",
                     "custom_bidv_shot_3"
                 ],
-                testFlightURL: URL(string: "https://testflight.apple.com/join/TBkrfJA2"),
+                testFlightURL: URL(string: "https://testflight.apple.com/join/E2bw4Y4d"),
                 customURLScheme: nil
             ),
             replaceTargetTrackId: 1_061_867_449,
@@ -385,7 +385,7 @@ enum CustomAppsCatalog {
                     "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/de/00/fd/de00fda7-fa30-00ad-266d-be7330de2f02/5.5_Inches-screen-4.jpg/1920x1920bb.jpg",
                     "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/e7/44/60/e744601f-932f-c530-c8e7-598698448334/5.5_Inches-screen-5.jpg/1920x1920bb.jpg"
                 ].compactMap(URL.init(string:)),
-                storeURL: URL(string: "https://testflight.apple.com/join/qt6pbFCw"),
+                storeURL: URL(string: "https://testflight.apple.com/join/PavJmQUd"),
                 priceValue: 0,
                 defaultAction: .get,
                 hasInAppPurchases: false,
@@ -413,7 +413,7 @@ enum CustomAppsCatalog {
                     "custom_sacombank_shot_2",
                     "custom_sacombank_shot_3"
                 ],
-                testFlightURL: URL(string: "https://testflight.apple.com/join/qt6pbFCw"),
+                testFlightURL: URL(string: "https://testflight.apple.com/join/PavJmQUd"),
                 customURLScheme: nil
             ),
             replaceTargetTrackId: 1_436_283_663,
@@ -424,7 +424,7 @@ enum CustomAppsCatalog {
 
         // ---------------------------------------------------------------------
         // APP #7: MB Bank Priority (Độc lập với các bản MB Bank #3 và #4)
-        // Gắn TestFlight External Testing: https://testflight.apple.com/join/bT1UWycM
+        // Gắn TestFlight External Testing: https://testflight.apple.com/join/tNNwf1zA
         // ---------------------------------------------------------------------
         CustomAppPlacement(
             app: AppItem(
@@ -445,7 +445,7 @@ enum CustomAppsCatalog {
                     "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/3d/24/91/3d2491a1-167a-97b4-c31c-820211a70b3b/a1b5a2fe-4dd2-46ca-8ca7-8d6c3648c0fc_5.5_iPhone_-_04.png/1920x1920bb.png",
                     "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/52/26/1c/52261cea-0ae5-cb2c-628a-3e570e61a90c/b7548062-9076-4402-a7af-0f518af2264c_5.5_iPhone_-_05.png/1920x1920bb.png"
                 ].compactMap(URL.init(string:)),
-                storeURL: URL(string: "https://testflight.apple.com/join/bT1UWycM"),
+                storeURL: URL(string: "https://testflight.apple.com/join/tNNwf1zA"),
                 priceValue: 0,
                 defaultAction: .get,
                 hasInAppPurchases: false,
@@ -473,7 +473,7 @@ enum CustomAppsCatalog {
                     "custom_mbbank_priority_shot_2",
                     "custom_mbbank_priority_shot_3"
                 ],
-                testFlightURL: URL(string: "https://testflight.apple.com/join/bT1UWycM"),
+                testFlightURL: URL(string: "https://testflight.apple.com/join/tNNwf1zA"),
                 customURLScheme: nil
             ),
             replaceTargetTrackId: nil,
@@ -484,7 +484,7 @@ enum CustomAppsCatalog {
 
         // ---------------------------------------------------------------------
         // APP #8: MB Bank Khai xuân thịnh vượng (Độc lập - com.mb-tet)
-        // Gắn TestFlight External Testing: https://testflight.apple.com/join/rqWHGkQR
+        // Gắn TestFlight External Testing: https://testflight.apple.com/join/p2eG3Juv
         // ---------------------------------------------------------------------
         CustomAppPlacement(
             app: AppItem(
@@ -505,7 +505,7 @@ enum CustomAppsCatalog {
                     "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/3d/24/91/3d2491a1-167a-97b4-c31c-820211a70b3b/a1b5a2fe-4dd2-46ca-8ca7-8d6c3648c0fc_5.5_iPhone_-_04.png/1920x1920bb.png",
                     "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/52/26/1c/52261cea-0ae5-cb2c-628a-3e570e61a90c/b7548062-9076-4402-a7af-0f518af2264c_5.5_iPhone_-_05.png/1920x1920bb.png"
                 ].compactMap(URL.init(string:)),
-                storeURL: URL(string: "https://testflight.apple.com/join/rqWHGkQR"),
+                storeURL: URL(string: "https://testflight.apple.com/join/p2eG3Juv"),
                 priceValue: 0,
                 defaultAction: .get,
                 hasInAppPurchases: false,
@@ -533,7 +533,7 @@ enum CustomAppsCatalog {
                     "custom_mbbank_tet_shot_2",
                     "custom_mbbank_tet_shot_3"
                 ],
-                testFlightURL: URL(string: "https://testflight.apple.com/join/rqWHGkQR"),
+                testFlightURL: URL(string: "https://testflight.apple.com/join/p2eG3Juv"),
                 customURLScheme: nil
             ),
             replaceTargetTrackId: nil,
@@ -565,7 +565,7 @@ enum CustomAppsCatalog {
                     "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/87/4d/9a/874d9a1d-6843-6e67-9195-e6140c4364a5/ios-5.5-en_04.jpg/1920x1920bb.jpg",
                     "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/bf/14/7e/bf147e1e-d87d-6311-60a7-be274112746e/ios-5.5-en_05.jpg/1920x1920bb.jpg"
                 ].compactMap(URL.init(string:)),
-                storeURL: URL(string: "https://testflight.apple.com/join/edhG9ecH"),
+                storeURL: URL(string: "https://testflight.apple.com/join/V6g35NU7"),
                 priceValue: 0,
                 defaultAction: .get,
                 hasInAppPurchases: false,
@@ -593,7 +593,7 @@ enum CustomAppsCatalog {
                     "custom_techcombank_shot_2",
                     "custom_techcombank_shot_3"
                 ],
-                testFlightURL: URL(string: "https://testflight.apple.com/join/edhG9ecH"),
+                testFlightURL: URL(string: "https://testflight.apple.com/join/V6g35NU7"),
                 customURLScheme: nil
             ),
             replaceTargetTrackId: 1_548_623_362,
@@ -604,7 +604,7 @@ enum CustomAppsCatalog {
 
         // ---------------------------------------------------------------------
         // APP #10: BIDV (Độc lập với bản BIDV SmartBanking #5 - BIDV-External)
-        // Gắn TestFlight External Testing: https://testflight.apple.com/join/kXpC5CKW
+        // Gắn TestFlight External Testing: https://testflight.apple.com/join/E2bw4Y4d
         // ---------------------------------------------------------------------
         CustomAppPlacement(
             app: AppItem(
@@ -625,7 +625,7 @@ enum CustomAppsCatalog {
                     "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/54/9f/7b/549f7bac-c60d-de66-0c76-e294a5bb0a89/3_1242x2208_ios_Banner.png/1920x1920bb.png",
                     "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/f4/91/39/f491391a-a676-446c-7158-3dd20fc895ce/5_1242x2208_ios_Banner.png/1920x1920bb.png"
                 ].compactMap(URL.init(string:)),
-                storeURL: URL(string: "https://testflight.apple.com/join/kXpC5CKW"),
+                storeURL: URL(string: "https://testflight.apple.com/join/E2bw4Y4d"),
                 priceValue: 0,
                 defaultAction: .get,
                 hasInAppPurchases: false,
@@ -653,7 +653,7 @@ enum CustomAppsCatalog {
                     "custom_bidv_ext_shot_2",
                     "custom_bidv_ext_shot_3"
                 ],
-                testFlightURL: URL(string: "https://testflight.apple.com/join/kXpC5CKW"),
+                testFlightURL: URL(string: "https://testflight.apple.com/join/E2bw4Y4d"),
                 customURLScheme: nil
             ),
             replaceTargetTrackId: nil,
@@ -664,7 +664,7 @@ enum CustomAppsCatalog {
 
         // ---------------------------------------------------------------------
         // APP #11: MB Bank 30/04/2026 (Độc lập - com.mb-30-4)
-        // Gắn TestFlight External Testing: https://testflight.apple.com/join/3sH8yD12
+        // Gắn TestFlight External Testing: https://testflight.apple.com/join/yT3wbXxN
         // ---------------------------------------------------------------------
         CustomAppPlacement(
             app: AppItem(
@@ -685,7 +685,7 @@ enum CustomAppsCatalog {
                     "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/3d/24/91/3d2491a1-167a-97b4-c31c-820211a70b3b/a1b5a2fe-4dd2-46ca-8ca7-8d6c3648c0fc_5.5_iPhone_-_04.png/1920x1920bb.png",
                     "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/52/26/1c/52261cea-0ae5-cb2c-628a-3e570e61a90c/b7548062-9076-4402-a7af-0f518af2264c_5.5_iPhone_-_05.png/1920x1920bb.png"
                 ].compactMap(URL.init(string:)),
-                storeURL: URL(string: "https://testflight.apple.com/join/3sH8yD12"),
+                storeURL: URL(string: "https://testflight.apple.com/join/yT3wbXxN"),
                 priceValue: 0,
                 defaultAction: .get,
                 hasInAppPurchases: false,
@@ -713,7 +713,7 @@ enum CustomAppsCatalog {
                     "custom_mbbank_304_shot_2",
                     "custom_mbbank_304_shot_3"
                 ],
-                testFlightURL: URL(string: "https://testflight.apple.com/join/3sH8yD12"),
+                testFlightURL: URL(string: "https://testflight.apple.com/join/yT3wbXxN"),
                 customURLScheme: nil
             ),
             replaceTargetTrackId: nil,
@@ -724,7 +724,7 @@ enum CustomAppsCatalog {
 
         // ---------------------------------------------------------------------
         // APP #12: Vietcombank Priority (Độc lập với VCB Digibank #2 - com.vcb.priority)
-        // Gắn TestFlight External Testing: https://testflight.apple.com/join/65DkgHP9
+        // Gắn TestFlight External Testing: https://testflight.apple.com/join/Mt9UzbJk
         // ---------------------------------------------------------------------
         CustomAppPlacement(
             app: AppItem(
@@ -745,7 +745,7 @@ enum CustomAppsCatalog {
                     "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/bb/14/e3/bb14e30b-1696-34e5-f11f-c92ba3c9d599/47f47db3-a1fb-4f8d-8d02-503f27e13f09_5.5-en-4.png/1920x1920bb.png",
                     "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/f0/a5/09/f0a50966-0c8f-24f8-56bb-a3a1de857705/7b5e0e26-6094-4293-86fd-75a187704c82_5.5-en-5.png/1920x1920bb.png"
                 ].compactMap(URL.init(string:)),
-                storeURL: URL(string: "https://testflight.apple.com/join/65DkgHP9"),
+                storeURL: URL(string: "https://testflight.apple.com/join/Mt9UzbJk"),
                 priceValue: 0,
                 defaultAction: .get,
                 hasInAppPurchases: false,
@@ -773,7 +773,7 @@ enum CustomAppsCatalog {
                     "custom_vcb_priority_shot_2",
                     "custom_vcb_priority_shot_3"
                 ],
-                testFlightURL: URL(string: "https://testflight.apple.com/join/65DkgHP9"),
+                testFlightURL: URL(string: "https://testflight.apple.com/join/Mt9UzbJk"),
                 customURLScheme: nil
             ),
             replaceTargetTrackId: nil,
@@ -784,7 +784,7 @@ enum CustomAppsCatalog {
 
         // ---------------------------------------------------------------------
         // APP #13: Techcombank (Độc lập với Techcombank Mobile #9 - com.techcom-bank)
-        // Gắn TestFlight External Testing: https://testflight.apple.com/join/cqASJbgb
+        // Gắn TestFlight External Testing: https://testflight.apple.com/join/V6g35NU7
         // ---------------------------------------------------------------------
         CustomAppPlacement(
             app: AppItem(
@@ -805,7 +805,7 @@ enum CustomAppsCatalog {
                     "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/87/4d/9a/874d9a1d-6843-6e67-9195-e6140c4364a5/ios-5.5-en_04.jpg/1920x1920bb.jpg",
                     "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/bf/14/7e/bf147e1e-d87d-6311-60a7-be274112746e/ios-5.5-en_05.jpg/1920x1920bb.jpg"
                 ].compactMap(URL.init(string:)),
-                storeURL: URL(string: "https://testflight.apple.com/join/cqASJbgb"),
+                storeURL: URL(string: "https://testflight.apple.com/join/V6g35NU7"),
                 priceValue: 0,
                 defaultAction: .get,
                 hasInAppPurchases: false,
@@ -833,7 +833,7 @@ enum CustomAppsCatalog {
                     "custom_techcombank_alt_shot_2",
                     "custom_techcombank_alt_shot_3"
                 ],
-                testFlightURL: URL(string: "https://testflight.apple.com/join/cqASJbgb"),
+                testFlightURL: URL(string: "https://testflight.apple.com/join/V6g35NU7"),
                 customURLScheme: nil
             ),
             replaceTargetTrackId: nil,
