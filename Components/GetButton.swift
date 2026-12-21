@@ -24,6 +24,7 @@ struct GetButton: View {
     let isCustomApp: Bool
     let testFlightURL: URL?
     let customURLScheme: String?
+    let trackId: Int?
     let style: GetButtonStyle
     let showIAPCaption: Bool
     let onOpen: (() -> Void)?
@@ -37,6 +38,7 @@ struct GetButton: View {
     @State private var isSpinnerRotating = false
     @State private var startImpactTrigger = 0
     @State private var isCustomAppInstalled = false
+    @State private var resolvedBundleID: String?
 
     init(
         appID: UUID = UUID(),
@@ -45,6 +47,7 @@ struct GetButton: View {
         isCustomApp: Bool = false,
         testFlightURL: URL? = nil,
         customURLScheme: String? = nil,
+        trackId: Int? = nil,
         style: GetButtonStyle = .tinted,
         showIAPCaption: Bool = false,
         onOpen: (() -> Void)? = nil
@@ -55,6 +58,7 @@ struct GetButton: View {
         self.isCustomApp = isCustomApp
         self.testFlightURL = testFlightURL
         self.customURLScheme = customURLScheme
+        self.trackId = trackId
         self.style = style
         self.showIAPCaption = showIAPCaption
         self.onOpen = onOpen
@@ -72,6 +76,7 @@ struct GetButton: View {
         self.isCustomApp = app.isCustomApp
         self.testFlightURL = app.testFlightURL
         self.customURLScheme = app.customURLScheme
+        self.trackId = app.trackId
         self.style = style
         self.showIAPCaption = showIAPCaption
         self.onOpen = onOpen
@@ -130,6 +135,12 @@ struct GetButton: View {
         }
         .fixedSize()
         .onAppear {
+            resolvedBundleID = CustomAppLauncher.cachedBundleID(trackId: trackId)
+            refreshCustomAppInstallationStatus()
+        }
+        .task(id: trackId) {
+            guard isCustomApp, resolvedBundleID == nil else { return }
+            resolvedBundleID = await CustomAppLauncher.resolveBundleID(trackId: trackId)
             refreshCustomAppInstallationStatus()
         }
         .onChange(of: scenePhase) { _, newPhase in
@@ -331,8 +342,17 @@ struct GetButton: View {
             isCustomAppInstalled = true
             return
         }
-        isCustomAppInstalled = isCustomApp && testFlightURL != nil
-            && UserDefaults.standard.bool(forKey: testFlightRequestedKey)
+        guard isCustomApp else {
+            isCustomAppInstalled = false
+            return
+        }
+        // Hỏi trực tiếp hệ thống app đã cài chưa (chính xác); không hỏi được thì dùng cờ đã bấm Tải.
+        if let id = resolvedBundleID, let installed = CustomAppLauncher.installedState(bundleID: id) {
+            isCustomAppInstalled = installed
+        } else {
+            isCustomAppInstalled = testFlightURL != nil
+                && UserDefaults.standard.bool(forKey: testFlightRequestedKey)
+        }
     }
 
     /// Mở thẳng trang tham gia beta của TestFlight bằng scheme `itms-beta://` (giữ nguyên mã `/join/XXXX`),
@@ -363,7 +383,7 @@ struct GetButton: View {
                 activeStore.startDownload(for: appID, initialState: initialState)
                 #else
                 UserDefaults.standard.set(true, forKey: testFlightRequestedKey)
-                isCustomAppInstalled = true
+                refreshCustomAppInstallationStatus()
                 openTestFlight(testFlightURL)
                 #endif
             } else {
@@ -377,6 +397,8 @@ struct GetButton: View {
             if isCustomApp {
                 if let url = resolvedCustomSchemeURL, UIApplication.shared.canOpenURL(url) {
                     openURL(url)
+                } else if let id = resolvedBundleID, CustomAppLauncher.open(bundleID: id) {
+                    // Đã mở thẳng app bằng bundle ID.
                 } else if let testFlightURL {
                     // Chưa có scheme: mở qua TestFlight (app đã cài sẽ có nút "Mở").
                     openTestFlight(testFlightURL)
