@@ -527,8 +527,8 @@ final class StoreManager {
     func mergeCustomApps(_ apple: [AppItem], mode: MergeMode) -> [AppItem] {
         let originals = indexByTrackId(apple)
         let replacements = CustomAppsCatalog.replacementByTrackId
-        // App gốc cùng loại nhưng khác Track ID (Sacombank có nhiều bản): ẩn khi đã có bản custom.
-        let twins: [Int: Int] = [885814869: 1436283663, 6814714802: 1436283663]
+        // App gốc cùng loại nhưng khác Track ID (Sacombank, MSB có nhiều bản): ẩn khi đã có bản custom.
+        let twins: [Int: Int] = [885814869: 1436283663, 6814714802: 1436283663, 436134873: 6740115468]
         let hidden = Set(twins.filter { replacements[$0.value] != nil }.keys)
         let apple = apple.filter { item in item.trackId.map { !hidden.contains($0) } ?? true }
 

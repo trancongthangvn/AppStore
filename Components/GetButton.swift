@@ -324,7 +324,9 @@ struct GetButton: View {
             let id = appID
             if let url = Self.launchURL(scheme: urlScheme) {
                 openURL(url) { accepted in
-                    storeManager?.setInstalled(accepted, for: id)
+                    // Scheme chưa khai trong Info.plist (app mới đẩy lên sau bản dựng này) thì không dò được đã cài hay chưa:
+                    // vẫn để nút "Mở" sau khi sang TestFlight, bấm "Mở" sẽ thử mở app trước.
+                    storeManager?.setInstalled(accepted || !Self.isQueryable(urlScheme), for: id)
                     if accepted { onOpen?() } else { CustomAppLauncher.openTestFlight(testFlightURL) }
                 }
             } else {
@@ -350,6 +352,10 @@ struct GetButton: View {
             startImpactTrigger += 1
             onOpen?()
         }
+    }
+
+    private static func isQueryable(_ scheme: String) -> Bool {
+        (Bundle.main.object(forInfoDictionaryKey: "LSApplicationQueriesSchemes") as? [String])?.contains(scheme) ?? false
     }
 
     private static func launchURL(scheme: String) -> URL? {
