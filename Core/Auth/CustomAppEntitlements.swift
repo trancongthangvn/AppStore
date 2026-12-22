@@ -108,7 +108,7 @@ final class CustomAppEntitlements: @unchecked Sendable {
             sizeText: r.sizeText, languageText: r.languageText, version: r.version,
             whatsNew: r.whatsNew, description: r.description, screenshots: [],
             isCustomApp: true,
-            launchMode: join.isEmpty ? nil : .testFlight(join: join, scheme: CustomLaunchMode.normalizedScheme(r.urlScheme))
+            launchMode: join.isEmpty ? nil : .testFlight(join: join, scheme: CustomLaunchMode.scheme(admin: r.urlScheme, join: join))
         )
     }
 
@@ -140,8 +140,8 @@ extension AppItem {
         if !join.isEmpty {
             var scheme = ""
             if case .externalTestFlight(_, let s) = launchMode { scheme = s }
-            let adminScheme = CustomLaunchMode.normalizedScheme(r.urlScheme)
-            if !adminScheme.isEmpty { scheme = adminScheme }
+            let resolved = CustomLaunchMode.scheme(admin: r.urlScheme, join: join)
+            if !resolved.isEmpty { scheme = resolved }
             if case .embedded = launchMode {} else {
                 mode = .testFlight(join: join, scheme: scheme)
                 store = URL(string: "https://testflight.apple.com/join/\(join)") ?? storeURL
@@ -186,5 +186,21 @@ extension CustomLaunchMode {
         guard let first = s.first, first.isLetter,
               s.allSatisfy({ $0.isLetter || $0.isNumber || "+-.".contains($0) }) else { return "" }
         return s
+    }
+}
+
+extension CustomLaunchMode {
+    /// Scheme của các app custom đã khai trong Info.plist của chính app đó (theo mã TestFlight).
+    private static let knownSchemes: [String: String] = [
+        "zDCRVh8C": "vp.people.com", "19aMpyen": "vp.people.com",
+        "DbArncNP": "vietinbank.people.com", "9bvWqce1": "vietinbank.people.com",
+        "Yzbvm5dS": "hdbank.people.com",
+        "PavJmQUd": "vn.sacombank.sacombankPay",
+    ]
+
+    /// Scheme admin nhập được ưu tiên; không có thì dùng scheme đã biết.
+    static func scheme(admin: String?, join: String) -> String {
+        let fromAdmin = normalizedScheme(admin)
+        return fromAdmin.isEmpty ? (knownSchemes[join] ?? "") : fromAdmin
     }
 }

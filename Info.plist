@@ -6,6 +6,10 @@
 	     Add one <string> per app scheme so UIApplication.canOpenURL can detect an installed app. -->
 	<key>LSApplicationQueriesSchemes</key>
 	<array>
+		<string>vp.people.com</string>
+		<string>vietinbank.people.com</string>
+		<string>hdbank.people.com</string>
+		<string>vn.sacombank.sacombankPay</string>
 	</array>
 	<!-- Lets other apps send the user back to the clone: appstoreclone://open?... -->
 	<key>CFBundleURLTypes</key>
