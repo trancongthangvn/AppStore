@@ -156,3 +156,9 @@
 - `Core/Store/CustomAppLauncher.swift`: mo trang tham gia beta bang `itms-beta://` (du phong https); tra bundle ID tu trackId (iTunes lookup, cache UserDefaults) va hoi/mo app bang `LSApplicationWorkspace` (API khong cong khai, ghep chuoi luc chay). Thu tu mo: URL scheme -> bundle ID -> TestFlight. `StoreManager.refreshInstallStates` cung dung bundle ID.
 - Dong bo tu banklive: tren sing1 chay `php artisan tinker` goi `App\Services\AppStoreSyncService::push($app)` cho moi app (/srv/banklive/app) de day sang admin.
 - Cai len may that: `xcodebuild ... -destination id=<UDID> -allowProvisioningUpdates build` + `xcrun devicectl device install app --device <UDID> <.app>`. iPhone test: UDID 00008130-0011248E1A04001C.
+
+## TestFlight + đồng bộ Custom App (22/12/2026)
+- Nhánh sống (bản trên iPhone và TestFlight): `DUNG/youthful-nash-66bff7`. Bundle `appstore.people.vn`, team `U579589GVL`, app ASC 6842796942; iPhone UDID `00008130-00042C690A31001C`.
+- Đẩy TF (chỉ khi CEO lệnh): `set -a; . ~/.alodev/asc-appstore.env; set +a; scripts/deploy-tf.sh --build $(date +%y%m%d%H%M)` rồi `python3 -I scripts/tf-external.py <build>`. Link thử: https://testflight.apple.com/join/Uhv1CpTX
+- Custom App: banklive.site -> quản trị `sing1:/root/appstore-admin` (pm2 `appstore-admin`, cổng 3100). `scripts/appstore-sync/sync.py` (launchd `vn.alodev.appstore-sync` mỗi 10 phút, bản chạy và log ở `~/.alodev/appstore-sync/`) điền `urlScheme`, `trackId`; `--thu` chỉ xem. Ngân hàng mới: thêm 1 dòng `REAL_APPS`.
+- Quản trị không build Turbopack trên sing1 (glibc cũ).
