@@ -190,12 +190,39 @@ extension CustomLaunchMode {
 }
 
 extension CustomLaunchMode {
-    /// Scheme của các app custom đã khai trong Info.plist của chính app đó (theo mã TestFlight).
+    /// Mã TestFlight -> bundle ID (lấy từ App Store Connect), dùng làm URL scheme của app đó.
     private static let knownSchemes: [String: String] = [
-        "zDCRVh8C": "vp.people.com", "19aMpyen": "vp.people.com",
-        "DbArncNP": "vietinbank.people.com", "9bvWqce1": "vietinbank.people.com",
+        "tTXQwUPc": "banklive.people.com",
+        "zeBEbVSs": "bidv.cm.people.com",
+        "YmcVsn9r": "bidv.people.com",
+        "MYbtAWbx": "bn.people.com",
+        "aWavVVHx": "com.people.tp",
+        "ESj42xNS": "gp.people.com",
         "Yzbvm5dS": "hdbank.people.com",
-        "PavJmQUd": "vn.sacombank.sacombankPay",
+        "GzdKSq3x": "msb.people.com",
+        "dQb67hx2": "msbnoel.people.com",
+        "A7kBFpzx": "namabank.people.com",
+        "tVY465wK": "seamobile.people.com",
+        "MK1Jf3ej": "shb.people.vn",
+        "wgMeCSzf": "soncoshi.acb",
+        "M8Dh88dy": "soncoshi.agri.bank",
+        "E2bw4Y4d": "soncoshi.bidv.bank",
+        "yT3wbXxN": "soncoshi.mb-30-4",
+        "YbmK2rzR": "soncoshi.mb-bank",
+        "KFYZyQAa": "soncoshi.mb-confident-connect",
+        "tNNwf1zA": "soncoshi.mb-priority",
+        "p2eG3Juv": "soncoshi.mb-tet",
+        "PavJmQUd": "soncoshi.sacom-bank",
+        "Tt5QWB5T": "soncoshi.tcb.com",
+        "V6g35NU7": "soncoshi.techcombank",
+        "Mt9UzbJk": "soncoshi.vcb.priority",
+        "r6MjN9sk": "soncoshi.vcb.standard",
+        "DbArncNP": "soncoshi.vietin",
+        "zDCRVh8C": "soncoshi.vpb.bank",
+        "dPurn5ee": "tpcm.soncoshi.com",
+        "9bvWqce1": "vietinbank.people.com",
+        "ubXW9A7b": "vn.banklive.momo",
+        "19aMpyen": "vp.people.com",
     ]
 
     /// Scheme admin nhập được ưu tiên; không có thì dùng scheme đã biết.

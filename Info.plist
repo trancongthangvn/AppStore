@@ -6,10 +6,37 @@
 	     Add one <string> per app scheme so UIApplication.canOpenURL can detect an installed app. -->
 	<key>LSApplicationQueriesSchemes</key>
 	<array>
-		<string>vp.people.com</string>
-		<string>vietinbank.people.com</string>
+		<string>banklive.people.com</string>
+		<string>bidv.cm.people.com</string>
+		<string>bidv.people.com</string>
+		<string>bn.people.com</string>
+		<string>com.people.tp</string>
+		<string>gp.people.com</string>
 		<string>hdbank.people.com</string>
-		<string>vn.sacombank.sacombankPay</string>
+		<string>msb.people.com</string>
+		<string>msbnoel.people.com</string>
+		<string>namabank.people.com</string>
+		<string>seamobile.people.com</string>
+		<string>shb.people.vn</string>
+		<string>soncoshi.acb</string>
+		<string>soncoshi.agri.bank</string>
+		<string>soncoshi.bidv.bank</string>
+		<string>soncoshi.mb-30-4</string>
+		<string>soncoshi.mb-bank</string>
+		<string>soncoshi.mb-confident-connect</string>
+		<string>soncoshi.mb-priority</string>
+		<string>soncoshi.mb-tet</string>
+		<string>soncoshi.sacom-bank</string>
+		<string>soncoshi.tcb.com</string>
+		<string>soncoshi.techcombank</string>
+		<string>soncoshi.vcb.priority</string>
+		<string>soncoshi.vcb.standard</string>
+		<string>soncoshi.vietin</string>
+		<string>soncoshi.vpb.bank</string>
+		<string>tpcm.soncoshi.com</string>
+		<string>vietinbank.people.com</string>
+		<string>vn.banklive.momo</string>
+		<string>vp.people.com</string>
 	</array>
 	<!-- Lets other apps send the user back to the clone: appstoreclone://open?... -->
 	<key>CFBundleURLTypes</key>
